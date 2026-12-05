@@ -1,6 +1,7 @@
 "use client";
 
 import Head from "next/head";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -67,10 +68,18 @@ export default function OsztalyfonokiUtmutato() {
       <div className="min-h-screen bg-background">
         {/* Navigation Bar */}
         <div className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="container flex h-16 items-center justify-between px-4">
-            <div className="flex items-center gap-2">
-              <Home className="h-5 w-5 text-muted-foreground" />
-              <span className="font-semibold">Osztályfőnöki útmutató</span>
+          <div className="container flex h-16 items-center justify-between gap-3 px-4">
+            <Link href="/bemutato" className="flex min-w-0 items-center gap-2 rounded-md text-foreground hover:text-primary">
+              <Home className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <span className="truncate font-semibold">Igazoláskezelő</span>
+            </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button asChild size="sm" variant="ghost" className="hidden sm:inline-flex">
+                <Link href="/utmutato/tanuloi">Tanulói útmutató</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/login">Bejelentkezés</Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -88,10 +97,32 @@ export default function OsztalyfonokiUtmutato() {
             </p>
           </div>
 
+          <nav aria-label="Osztályfőnöki útmutató fejezetei" className="rounded-2xl border bg-card p-4 shadow-sm print:hidden">
+            <p className="text-sm font-semibold">Ugrás egy fejezethez</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                ["#hozzaferes", "Hozzáférés"],
+                ["#iranyitopult", "Irányítópult"],
+                ["#gyors-muveletek", "Gyors elbírálás"],
+                ["#reszletes-elbiralas", "Részletes elbírálás"],
+                ["#hivatalos-igazolasok", "Hivatalos igazolások"],
+                ["#diakok", "Diákok kezelése"],
+                ["#kereses", "Keresés és szűrés"],
+                ["#orarend", "Órarend és naptár"],
+                ["#gyakori-problemak", "Gyakori problémák"],
+                ["#segitseg", "Segítség"],
+              ].map(([href, label]) => (
+                <Link key={href} href={href} className="rounded-full border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </nav>
+
           <Separator />
 
           {/* Introduction */}
-          <section className="space-y-4">
+          <section id="bevezetes" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Bevezetés</h2>
             <p className="text-muted-foreground leading-relaxed">
               Ez az útmutató osztályfőnökök számára készült, hogy hatékonyan használhassák az 
@@ -103,7 +134,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Login */}
-          <section className="space-y-4">
+          <section id="hozzaferes" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 1
@@ -132,7 +163,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Dashboard Overview */}
-          <section className="space-y-4">
+          <section id="iranyitopult" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 2
@@ -172,7 +203,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Quick Actions */}
-          <section className="space-y-4">
+          <section id="gyors-muveletek" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 3
@@ -234,7 +265,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Detailed Review */}
-          <section className="space-y-4">
+          <section id="reszletes-elbiralas" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 4
@@ -297,7 +328,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* BKK/FTV Verification */}
-          <section className="space-y-4">
+          <section id="hivatalos-igazolasok" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 5
@@ -381,7 +412,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Students Management */}
-          <section className="space-y-4">
+          <section id="diakok" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 6
@@ -458,7 +489,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Filtering and Search */}
-          <section className="space-y-4">
+          <section id="kereses" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 7
@@ -539,7 +570,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Timetable and Calendar Display */}
-          <section className="space-y-4">
+          <section id="orarend" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 8
@@ -710,7 +741,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Absence Types */}
-          <section className="space-y-4">
+          <section id="igazolastipusok" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 9
@@ -790,7 +821,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Best Practices */}
-          <section className="space-y-4">
+          <section id="jo-gyakorlatok" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Jó gyakorlatok</h2>
             
             <div className="space-y-3">
@@ -844,7 +875,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Keyboard Shortcuts */}
-          <section className="space-y-4">
+          <section id="tippek" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Gyorsbillentyűk és tippek</h2>
             
             <div className="space-y-3 ml-4">
@@ -895,7 +926,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Troubleshooting */}
-          <section className="space-y-4">
+          <section id="gyakori-problemak" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Gyakori problémák</h2>
             
             <div className="space-y-3">
@@ -931,7 +962,7 @@ export default function OsztalyfonokiUtmutato() {
           <Separator />
 
           {/* Support */}
-          <section className="space-y-4">
+          <section id="segitseg" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Segítség és támogatás</h2>
             
             <div className="space-y-3">

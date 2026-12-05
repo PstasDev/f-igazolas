@@ -35,6 +35,7 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertCircle,
+  FileText,
   X,
   Check,
   RotateCcw,
@@ -100,6 +101,8 @@ import { getPeriodSchedule, BELL_SCHEDULE, buildReszletesIdopontok } from "@/lib
 import { IgazolasTipus, IgazolasEditRequest } from "@/lib/types"
 import { Save } from "lucide-react"
 import { PeriodSquaresMini } from "@/components/PeriodSquaresMini"
+import SwipeRow, { type SwipeAction } from '@/components/SwipeRow'
+import RubberSegment from '@/components/RubberSegment'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -396,6 +399,7 @@ export function DataTable<TData, TValue>({
       setCloseWarningOpen(true)
       return
     }
+    if (!open) setAutoEditPending(false)
     setIsOpen(open)
   }
 
@@ -491,12 +495,12 @@ export function DataTable<TData, TValue>({
 
   // Once the sheet is open for the deep-linked row, actually enter edit mode.
   React.useEffect(() => {
-    if (autoEditPending && isOpen && selectedRow) {
+    if (autoEditPending && isOpen && selectedRow && igazolasTipusokFull.length > 0) {
       startEdit()
       setAutoEditPending(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoEditPending, isOpen, selectedRow])
+  }, [autoEditPending, isOpen, selectedRow, igazolasTipusokFull.length])
 
   // Fetch attachment blob for server-stored images when selected row changes
   React.useEffect(() => {
@@ -679,8 +683,24 @@ export function DataTable<TData, TValue>({
   // Handle row click
   const handleRowClick = (row: TData) => {
     const igazolas = row as unknown as IgazolasTableRow
+    setAutoEditPending(false)
     setSelectedRow(igazolas)
     setIsOpen(true)
+  }
+
+  const handleMobileEdit = (row: TData) => {
+    const igazolas = row as unknown as IgazolasTableRow
+    if (!studentActions || !canStudentModify(igazolas)) return
+    setSelectedRow(igazolas)
+    setIsOpen(true)
+    setAutoEditPending(true)
+  }
+
+  const handleMobileUndo = (row: TData) => {
+    const igazolas = row as unknown as IgazolasTableRow
+    if (!studentActions || !canStudentUndo(igazolas)) return
+    setSelectedRow(igazolas)
+    setUndoOpen(true)
   }
 
   const table = useReactTable({
@@ -834,37 +854,24 @@ export function DataTable<TData, TValue>({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Státusz</Label>
-                      <Select value={filterStatus} onValueChange={setFilterStatus}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Válassz státuszt" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-muted-foreground"></div>
-                              Minden státusz
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="pending">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400"></div>
-                              Függőben
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="approved">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400"></div>
-                              Jóváhagyva
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="rejected">
-                            <div className="flex items-center gap-2">
-                              <div className="w-2 h-2 rounded-full bg-red-500 dark:bg-red-400"></div>
-                              Elutasítva
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <RubberSegment
+                        aria-label="Saját igazolások szűrése státusz alapján"
+                        value={filterStatus}
+                        onChange={setFilterStatus}
+                        size="md"
+                        inset={0}
+                        trackColor="var(--muted)"
+                        thumbColor="var(--background)"
+                        textColor="var(--muted-foreground)"
+                        activeTextColor="var(--foreground)"
+                        className="w-full"
+                        items={[
+                          { value: 'all', label: <span aria-label="Minden státusz" title="Minden státusz">Mind</span> },
+                          { value: 'pending', label: <span aria-label="Függőben" title="Függőben">Függő</span> },
+                          { value: 'approved', label: <span aria-label="Jóváhagyva" title="Jóváhagyva">Elfogad</span> },
+                          { value: 'rejected', label: <span aria-label="Elutasítva" title="Elutasítva">Elutas.</span> },
+                        ]}
+                      />
                     </div>
 
                     <div className="space-y-2">
@@ -999,7 +1006,7 @@ export function DataTable<TData, TValue>({
           </div>
         )}
 
-        {/* Mobile Card List (< md) - flat, compact, student-focused anatomy: reason is primary */}
+        {/* Mobile card list: tap for details, swipe left for available actions. */}
         <div className="md:hidden space-y-1.5">
           {getFilteredData.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
@@ -1011,45 +1018,93 @@ export function DataTable<TData, TValue>({
             getFilteredData.map((item) => {
               const typeInfo = getIgazolasType(item.type)
               const allapot = item.allapot
+              const row = item as unknown as IgazolasTableRow
+              const canEdit = studentActions && canStudentModify(row)
+              const canUndo = studentActions && canStudentUndo(row)
+              const swipeActions: SwipeAction[] = [
+                {
+                  id: 'view',
+                  label: 'Megnézés',
+                  icon: <FileText className="h-4 w-4" aria-hidden="true" />,
+                  color: '#475569',
+                  dismiss: false,
+                  onSelect: () => handleRowClick(item as TData),
+                },
+                ...(canEdit ? [{
+                  id: 'edit',
+                  label: 'Szerkesztés',
+                  icon: <Pencil className="h-4 w-4" aria-hidden="true" />,
+                  color: '#2563eb',
+                  dismiss: false,
+                  onSelect: () => handleMobileEdit(item as TData),
+                }] : []),
+                ...(canUndo ? [{
+                  id: 'undo',
+                  label: 'Visszavonás',
+                  icon: <RotateCcw className="h-4 w-4" aria-hidden="true" />,
+                  color: '#dc2626',
+                  dismiss: false,
+                  onSelect: () => handleMobileUndo(item as TData),
+                }] : []),
+              ]
               return (
-                <div
+                <SwipeRow
                   key={item.id}
-                  onClick={() => handleRowClick(item as TData)}
-                  className={`flex items-center gap-2.5 bg-neutral-900 border border-neutral-800 rounded-lg p-2.5 cursor-pointer active:opacity-70 transition-opacity${item.undoed ? ' opacity-50' : ''}`}
+                  label={`Igazolás ${item.type}, ${item.date}`}
+                  actions={swipeActions}
+                  actionColor="#475569"
+                  drawerColor="#262626"
+                  rowColor="#171717"
+                  textColor="#f5f5f5"
+                  direction="left"
+                  actionWidth={88}
+                  height={92}
+                  fullSwipe={false}
+                  haptic={false}
+                  onTap={() => handleRowClick(item as TData)}
+                  className={`rounded-lg border border-neutral-800${item.undoed ? ' opacity-50' : ''}`}
                 >
-                  {/* Left: category icon */}
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center text-lg shrink-0 ${typeInfo.bgClass}`}>
-                    {typeInfo.emoji}
-                  </div>
-
-                  {/* Middle: type/date, reason (primary focus), affected hours */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide font-semibold text-neutral-500">
-                      <span className="truncate">{typeInfo.name}</span>
-                      <span className="shrink-0">·</span>
-                      <span className="shrink-0">{item.date}</span>
+                  <div className="flex w-full min-w-0 items-center gap-2.5">
+                    {/* Left: category icon */}
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-lg shrink-0 ${typeInfo.bgClass}`}>
+                      {typeInfo.emoji}
                     </div>
-                    <p className="text-white font-bold text-sm leading-tight truncate mt-0.5">
-                      {item.reason && item.reason !== 'Nincs megjegyzés' ? item.reason : <span className="text-neutral-500 italic font-normal">Nincs megjegyzés</span>}
-                    </p>
-                    <PeriodSquaresMini
-                      hours={item.hours}
-                      correctedHours={item.correctedHours}
-                      fromFTV={item.fromFTV}
-                      allapot={item.allapot}
-                      startDate={item.startDate}
-                      endDate={item.endDate}
-                      className="mt-1.5"
-                    />
-                  </div>
 
-                  {/* Right: compact status icon */}
-                  <MobileStatusIcon allapot={allapot} />
-                </div>
+                    {/* Middle: type/date, reason (primary focus), affected hours */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide font-semibold text-neutral-500">
+                        <span className="truncate">{typeInfo.name}</span>
+                        <span className="shrink-0">·</span>
+                        <span className="shrink-0">{item.date}</span>
+                      </div>
+                      <p className="text-white font-bold text-sm leading-tight truncate mt-0.5">
+                        {item.reason && item.reason !== 'Nincs megjegyzés' ? item.reason : <span className="text-neutral-500 italic font-normal">Nincs megjegyzés</span>}
+                      </p>
+                      <PeriodSquaresMini
+                        hours={item.hours}
+                        correctedHours={item.correctedHours}
+                        fromFTV={item.fromFTV}
+                        allapot={item.allapot}
+                        startDate={item.startDate}
+                        endDate={item.endDate}
+                        className="mt-1.5"
+                      />
+                    </div>
+
+                    {/* Right: compact status icon */}
+                    <MobileStatusIcon allapot={allapot} />
+                  </div>
+                </SwipeRow>
               )
             })
           )}
         </div>
+        {studentActions && (
+          <p className="mt-2 flex items-center gap-1.5 px-1 text-xs text-muted-foreground md:hidden">
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Húzd balra a megtekintéshez, szerkesztéshez vagy visszavonáshoz. Koppintással nyílnak a részletek.
+          </p>
+        )}
 
         {/* Table (>= md) */}
         <div className="hidden md:block">

@@ -19,6 +19,9 @@ import { CalendarView } from "./components/CalendarView"
 import { AdminView } from "./components/AdminView"
 import { SystemMessageBanner } from "@/app/components/SystemMessageBanner"
 import { PasskeySetupDrawer } from "@/components/passkey-setup-drawer"
+import { MobileBottomNav } from "@/components/mobile-bottom-nav"
+import { SettingsDialog } from "@/app/components/SettingsDialog"
+import AnimatedContent from "@/components/AnimatedContent"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export default function Page() {
@@ -26,6 +29,7 @@ export default function Page() {
   const router = useRouter()
   const [currentView, setCurrentView] = useState<string>('igazolasok')
   const [selectedTeacherClassId, setSelectedTeacherClassId] = useState<number | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const isTeacher = user?.role === 'teacher';
   const isSuperuser = user?.isSuperuser || false;
   const teacherClasses = user?.profile?.osztalyaim || []
@@ -125,9 +129,11 @@ export default function Page() {
       }
     >
       <AppSidebar onViewChange={handleViewChange} currentView={currentView} />
-      <SidebarInset>
-        <SiteHeader title={getPageTitle()} />
-        <div className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-8">
+      <SidebarInset className="min-w-0">
+        <div className="hidden md:block">
+          <SiteHeader title={getPageTitle()} onOpenSettings={() => setSettingsOpen(true)} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pb-28 md:gap-8 md:p-8">
           {isTeacher && teacherClasses.length > 1 && (currentView === 'igazolasok' || currentView === 'students' || currentView === 'naptar') && (
             <div className="max-w-sm space-y-2">
               <p className="text-sm font-medium">Kezelt osztály</p>
@@ -148,6 +154,15 @@ export default function Page() {
               </Select>
             </div>
           )}
+          <AnimatedContent
+            key={`${currentView}-${selectedTeacherClass?.id ?? 'none'}`}
+            trigger="mount"
+            distance={22}
+            blur={2}
+            duration={0.28}
+            ease="power3.out"
+            className="min-w-0"
+          >
           {/* Naptár view (all users) */}
           {currentView === 'naptar' && (
             <div>
@@ -209,8 +224,15 @@ export default function Page() {
               )}
             </>
           )}
+          </AnimatedContent>
         </div>
       </SidebarInset>
+      <MobileBottomNav
+        currentView={currentView}
+        onViewChange={handleViewChange}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showTrigger={false} />
       <PasskeySetupDrawer />
     </SidebarProvider>
   )

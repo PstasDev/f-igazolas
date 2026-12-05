@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { FTVLoadingState } from '@/components/ui/ftv-loading-state';
 import { FTVSyncStatus } from '@/components/ui/ftv-sync-status';
 import { Spinner } from '@/components/ui/spinner';
+import FuseButton from '@/components/FuseButton';
 import { mapApiResponseToPeriods, getImpactedPeriods } from '@/lib/periods';
 import { useFTVSync } from '@/hooks/use-ftv-sync';
 import { isAttendanceRequired } from '@/lib/attendance-utils';
@@ -33,6 +34,8 @@ interface TeacherTableViewProps {
   classId?: number;
   isFClass?: boolean;
 }
+
+type UndoableReviewStatus = 'Elfogadva' | 'Elutasítva';
 
 // Helper function to map Igazolas to the format expected by columns
 function mapIgazolasToTableData(igazolas: Igazolas) {
@@ -162,6 +165,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
 
   // Local state for optimistic updates
   const [localIgazolasok, setLocalIgazolasok] = useState<Igazolas[]>([]);
+  const [undoAction, setUndoAction] = useState<{ id: string; status: UndoableReviewStatus; busy?: boolean } | null>(null);
   
   // State for confirmation dialog
   const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
@@ -182,17 +186,19 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
     setLocalIgazolasok(igazolasok);
   }, [igazolasok]);
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (id: string): Promise<boolean> => {
     const igazolas = localIgazolasok.find(i => i.id.toString() === id);
     if (igazolas && igazolas.allapot === 'Hiánypótlásra visszaküldve') {
       setPendingHianyPotlasAction({ id, action: 'Elfogadva' });
       setConfirmHianyPotlasActionOpen(true);
-      return;
+      return false;
     }
-    await performApprove(id);
+    return performApprove(id);
   };
 
-  const performApprove = async (id: string) => {
+  const performApprove = async (id: string): Promise<boolean> => {
+    const previousStatus = localIgazolasok.find((igazolas) => igazolas.id.toString() === id)?.allapot;
+    setUndoAction(null);
     try {
       // Optimistic update - update state immediately
       setLocalIgazolasok(prevIgazolasok => 
@@ -204,17 +210,20 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       );
 
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Elfogadva' });
+      if (previousStatus === 'Függőben') setUndoAction({ id, status: 'Elfogadva' });
       toast.success('Igazolás jóváhagyva');
+      return true;
     } catch (error) {
       console.error('Failed to approve igazolás:', error);
       toast.error('Hiba történt az igazolás jóváhagyásakor');
       
       // Revert optimistic update on error
       setLocalIgazolasok(igazolasok);
+      return false;
     }
   };
 
-  const handleReject = async (id: string) => {
+  const handleReject = async (id: string): Promise<boolean> => {
     // Find the igazolás to check its current state
     const igazolas = localIgazolasok.find(i => i.id.toString() === id);
 
@@ -222,21 +231,23 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       // Teacher might be acting before the student has replied to the hiánypótlás
       setPendingHianyPotlasAction({ id, action: 'Elutasítva' });
       setConfirmHianyPotlasActionOpen(true);
-      return;
+      return false;
     }
     
     if (igazolas && igazolas.tipus.iskolaerdeku) {
       // Show confirmation dialog for iskolaérdekű igazolás
       setPendingRejectId(id);
       setConfirmRejectOpen(true);
-      return;
+      return false;
     }
     
     // Proceed with rejection if not iskolaérdekű
-    await performReject(id);
+    return performReject(id);
   };
 
-  const performReject = async (id: string) => {
+  const performReject = async (id: string): Promise<boolean> => {
+    const previousStatus = localIgazolasok.find((igazolas) => igazolas.id.toString() === id)?.allapot;
+    setUndoAction(null);
     try {
       // Optimistic update - update state immediately
       setLocalIgazolasok(prevIgazolasok => 
@@ -248,13 +259,16 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       );
 
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Elutasítva' });
+      if (previousStatus === 'Függőben') setUndoAction({ id, status: 'Elutasítva' });
       toast.success('Igazolás elutasítva');
+      return true;
     } catch (error) {
       console.error('Failed to reject igazolás:', error);
       toast.error('Hiba történt az igazolás elutasításakor');
       
       // Revert optimistic update on error
       setLocalIgazolasok(igazolasok);
+      return false;
     }
   };
   
@@ -322,7 +336,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
     }
   };
 
-  const handleSetPending = async (id: string) => {
+  const handleSetPending = async (id: string): Promise<boolean> => {
     try {
       // Optimistic update - update state immediately
       setLocalIgazolasok(prevIgazolasok => 
@@ -334,13 +348,40 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       );
 
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Függőben' });
+      setUndoAction((current) => current?.id === id ? null : current);
       toast.success('Igazolás státusza visszaállítva függőben állapotra');
+      return true;
     } catch (error) {
       console.error('Failed to set pending:', error);
       toast.error('Hiba történt a státusz módosításakor');
       
       // Revert optimistic update on error
       setLocalIgazolasok(igazolasok);
+      return false;
+    }
+  };
+
+  const handleUndoReviewAction = async (targetId?: string): Promise<boolean> => {
+    if (!undoAction || (targetId && targetId !== undoAction.id)) return false;
+    const { id, status } = undoAction;
+
+    setUndoAction((current) => current?.id === id ? { ...current, busy: true } : current);
+    setLocalIgazolasok((current) => current.map((igazolas) =>
+      igazolas.id.toString() === id ? { ...igazolas, allapot: 'Függőben' as const } : igazolas
+    ));
+
+    try {
+      await apiClient.quickActionIgazolas(parseInt(id), { action: 'Függőben' });
+      toast.success('Igazolás visszaállítva függőben állapotra');
+      return true;
+    } catch (error) {
+      console.error('Failed to undo review action:', error);
+      setUndoAction((current) => current?.id === id ? { ...current, busy: false } : current);
+      setLocalIgazolasok((current) => current.map((igazolas) =>
+        igazolas.id.toString() === id ? { ...igazolas, allapot: status } : igazolas
+      ));
+      toast.error('Nem sikerült visszavonni a műveletet');
+      return false;
     }
   };
 
@@ -388,6 +429,39 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
 
   return (
     <>
+      {undoAction && (
+        <div
+          className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-[60] mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur md:bottom-4 md:inset-x-auto md:right-4"
+        >
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">
+              {undoAction.status === 'Elfogadva' ? 'Igazolás jóváhagyva' : 'Igazolás elutasítva'}
+            </p>
+            <p className="text-xs text-muted-foreground">Rövid ideig visszavonható</p>
+          </div>
+          <FuseButton
+            key={`${undoAction.id}-${undoAction.status}`}
+            initialPhase="armed"
+            label="Visszavonás"
+            undoLabel="Visszavonás"
+            doneLabel={undoAction.status === 'Elfogadva' ? 'Jóváhagyva' : 'Elutasítva'}
+            busyLabel="Visszavonás..."
+            size="sm"
+            fuse="bottom"
+            fuseColor="#f59e0b"
+            color="var(--primary-foreground)"
+            background="var(--primary)"
+            undoWindow={5000}
+            settle="stay"
+            paused={!!undoAction.busy}
+            onUndo={handleUndoReviewAction}
+            onFuseEnd={() => setUndoAction(null)}
+            onPhaseChange={(phase) => { if (phase === 'idle') setUndoAction(null) }}
+            className="shrink-0"
+          />
+        </div>
+      )}
+
       <AlertDialog open={confirmRejectOpen} onOpenChange={setConfirmRejectOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -475,6 +549,10 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
             data={tableData} 
             onDataChange={syncNow} 
             onOptimisticUpdate={handleOptimisticUpdate}
+            onApprove={handleApprove}
+            onReject={handleReject}
+            undoAction={undoAction}
+            onUndoAction={handleUndoReviewAction}
             showFtvFeatures={isFClass}
             ftvSyncStatus={
               isFClass &&

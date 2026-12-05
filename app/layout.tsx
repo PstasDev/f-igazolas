@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import PageTransition from "./components/PageTransition";
@@ -36,6 +36,12 @@ export const metadata: Metadata = {
     icon: "/icon.png",
     apple: "/icons/igazolas-180.png",
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

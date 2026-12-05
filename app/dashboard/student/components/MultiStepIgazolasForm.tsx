@@ -18,6 +18,7 @@ import { getIgazolasType } from '../../types';
 import { BELL_SCHEDULE, getPeriodSchedule, buildReszletesIdopontok, groupConsecutivePeriods } from '@/lib/periods';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import StatusMark from '@/components/StatusMark';
 import { useFrontendConfig } from '@/app/context/FrontendConfigContext';
 import { BKKDisruptionSelector } from './BKKDisruptionSelector';
 import { ProcessedBKKAlert, ProcessedVehiclePosition, getVehicleTypeEmoji, getVehicleTypeName, getBKKColors } from '@/lib/bkk-types';
@@ -74,6 +75,7 @@ export function MultiStepIgazolasForm() {
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionStage, setSubmissionStage] = useState<'idle' | 'submitting' | 'uploading' | 'failed'>('idle');
   const [showBKKSelector, setShowBKKSelector] = useState(false);
   const [pendingQuickBkkPrefill, setPendingQuickBkkPrefill] = useState(false);
   const [prefilledFromMulasztasok, setPrefilledFromMulasztasok] = useState(false);
@@ -356,6 +358,8 @@ export function MultiStepIgazolasForm() {
   };
 
   const handleSubmit = async () => {
+    setSubmissionStage('idle');
+
     if (!formData.tipus) {
       toast.error('Kérlek válassz igazolás típust');
       return;
@@ -376,6 +380,7 @@ export function MultiStepIgazolasForm() {
 
     try {
       setIsSubmitting(true);
+      setSubmissionStage('submitting');
       
       const selectedTipus = igazolasTipusok.find(t => t.id === formData.tipus);
       const isKozlekedesType = selectedTipus?.nev?.toLowerCase() === 'közlekedés' || 
@@ -446,6 +451,7 @@ export function MultiStepIgazolasForm() {
 
       // Upload image if one was selected
       if (imageFile) {
+        setSubmissionStage('uploading');
         try {
           await apiClient.uploadIgazolasImage(createdIgazolas.id, imageFile);
           if (!editMode) toast.success('Igazolás sikeresen beküldve!');
@@ -458,11 +464,14 @@ export function MultiStepIgazolasForm() {
       } else {
         toast.success('Igazolás sikeresen beküldve!');
       }
+
+      setSubmissionStage('idle');
       
       // Navigate back to the igazolások list
       window.location.hash = 'igazolasok';
       router.refresh();
     } catch (error) {
+      setSubmissionStage('failed');
       console.error('Failed to create igazolás:', error);
       
       // Enhanced error logging to help debug the issue
@@ -1150,10 +1159,21 @@ export function MultiStepIgazolasForm() {
                   data-tour="new-igazolas-submit"
                 >
                   {isSubmitting ? (
-                    <>
-                      <Spinner className="w-4 h-4 mr-2" />
-                      {editMode ? 'Mentés...' : 'Beküldés...'}
-                    </>
+                    <StatusMark
+                      status="running"
+                      label={submissionStage === 'uploading' ? 'Kép feltöltése...' : editMode ? 'Mentés...' : 'Beküldés...'}
+                      size={18}
+                      color="currentColor"
+                      className="text-primary-foreground"
+                    />
+                  ) : submissionStage === 'failed' ? (
+                    <StatusMark
+                      status="failed"
+                      label="Hiba — próbáld újra"
+                      size={18}
+                      color="currentColor"
+                      className="text-primary-foreground"
+                    />
                   ) : (
                     <>
                       <Check className="w-4 h-4 mr-2" />

@@ -133,11 +133,11 @@ export function LoginForm({
 
   return (
     <form
-      className={cn("flex flex-col gap-6", className)}
+      className={cn("flex flex-col gap-5 sm:gap-6", className)}
       onSubmit={handleSubmit}
       {...props}
     >
-      <FieldGroup className="gap-6">
+      <FieldGroup className="gap-4 sm:gap-5">
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-bold">Bejelentkezés</h1>
           <p className="text-muted-foreground text-sm text-balance">

@@ -4,14 +4,17 @@ import Link from "next/link"
 import Image from "next/image"
 import { useEffect, useState, lazy, Suspense } from "react"
 import { useRouter } from "next/navigation"
+import { ArrowRight } from "lucide-react"
 import { LoginForm } from "@/components/login-form"
 import { useRole } from "@/app/context/RoleContext"
 import { useTheme } from "@/app/context/ThemeContext"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "sonner"
 
-// Lazy load Hyperspeed to reduce initial bundle size
-const Hyperspeed = lazy(() => import("@/components/Hyperspeed"))
+// Load the WebGL effect only on desktop, and keep it in a separate chunk.
+const Heatwave = lazy(() => import("@/components/Heatwave"))
+
+const SPECIAL_MODE_COLORS = ["#164e63", "#0e7490", "#0891b2", "#6366f1", "#a78bfa"]
 
 const SSO_ERROR_MESSAGES: Record<string, string> = {
   sso_not_configured: 'Az SSO-bejelentkezés még nincs konfigurálva.',
@@ -32,6 +35,16 @@ export default function LoginPage() {
   const router = useRouter()
   const [shouldRender, setShouldRender] = useState(false)
   const [isSpecialMode, setIsSpecialMode] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(false)
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)")
+    const updateDesktopState = () => setIsDesktop(desktopQuery.matches)
+
+    updateDesktopState()
+    desktopQuery.addEventListener("change", updateDesktopState)
+    return () => desktopQuery.removeEventListener("change", updateDesktopState)
+  }, [])
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -63,21 +76,9 @@ export default function LoginPage() {
     )
   }
 
-  // Custom colors for first password and forgot password modes
-  const specialModeColors = {
-    roadColor: 0x080808,
-    islandColor: 0x0a0a0a,
-    background: 0x000000,
-    shoulderLines: 0x131318,
-    brokenLines: 0x131318,
-    leftCars: [0xff102a, 0xeb383e, 0xff102a],
-    rightCars: [0xdadafa, 0xbebae3, 0x8f97e4],
-    sticks: 0xdadafa
-  }
-
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
+      <div className="flex flex-col gap-3 p-4 sm:p-6 md:gap-4 md:p-10">
         <div className="flex justify-center gap-2 md:justify-start">
           <Link href="/" className="flex items-center gap-2 font-medium">
             <Image
@@ -96,18 +97,15 @@ export default function LoginPage() {
             <span className="font-serif">Igazoláskezelő</span>
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex flex-1 items-center justify-center py-2 md:py-4">
           <div className="w-full max-w-xs">
             <LoginForm onModeChange={setIsSpecialMode} />
           </div>
         </div>
-        <div className="text-center text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-            <Link href="/utmutato/tanuloi" className="transition-colors hover:text-foreground hover:underline">
-              Tanulói útmutató
-            </Link>
-            <Link href="/utmutato/osztalyfonoki" className="transition-colors hover:text-foreground hover:underline">
-              Osztályfőnöki útmutató
+        <div className="text-center text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+            <Link href="/bemutato" className="transition-colors hover:text-foreground hover:underline">
+              Bemutató és útmutatók
             </Link>
             <a
               href="https://sso.szlg.info/adatvedelem/"
@@ -130,21 +128,45 @@ export default function LoginPage() {
       </div>
       <div className="bg-black relative hidden lg:block overflow-hidden lg:sticky lg:top-0 lg:h-svh lg:self-start">
         <div className="absolute inset-0 w-full h-full overflow-hidden">
-          <Suspense fallback={<div className="w-full h-full bg-black" />}>
-            <Hyperspeed 
-              effectOptions={
-                isSpecialMode ? {
-                  colors: specialModeColors
-                } : {}
-              }/>
-          </Suspense>
-          <div className="absolute inset-0 flex h-full items-center justify-center p-10 bg-black/30 z-10">
-            <div className="max-w-md text-white">
-              <h2 className="text-3xl font-bold mb-4 font-serif">Szent László Gimnázium</h2>
-              <p className="text-lg mb-4">Iskola-szintű Igazoláskezelő Rendszer</p>
-              <p className="text-white/80">
-                Digitális igazoláskezelő rendszer a Szent László Gimnázium diákjai és osztályfőnökei számára.
+          {isDesktop && (
+            <Suspense fallback={<div className="absolute inset-0" aria-hidden="true" />}>
+              <Heatwave
+                colors={isSpecialMode ? SPECIAL_MODE_COLORS : undefined}
+                colorTransition={1.1}
+                source="bottom"
+                spacing={1}
+                spread={1.15}
+                heat={1.1}
+                haze={0.3}
+                shimmer={0.08}
+                speed={0.55}
+                grain={0.12}
+                fade={0.2}
+                opacity={0.9}
+                mouseInteraction
+                mouseStrength={1}
+                clickWave
+                intro
+                className="absolute inset-0"
+                aria-hidden="true"
+              />
+            </Suspense>
+          )}
+          <div className="absolute inset-0 z-10 flex h-full items-center justify-center p-8 xl:p-12">
+            <div className="w-full max-w-md rounded-3xl border border-white/20 bg-neutral-950/55 p-7 text-white shadow-2xl shadow-black/25 backdrop-blur-sm sm:p-9">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white/65">
+                Szent László Gimnázium
               </p>
+              <h2 className="mb-4 text-3xl font-bold font-serif xl:text-4xl">Igazolások, átláthatóbban.</h2>
+              <p className="leading-relaxed text-white/85">
+                A mulasztások igazolásainak digitális beküldése és osztályfőnöki elbírálása egy helyen.
+              </p>
+              <Link
+                href="/bemutato"
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-neutral-950 transition-colors hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+              >
+                Részletes bemutató <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </div>

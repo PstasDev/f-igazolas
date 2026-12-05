@@ -1,15 +1,6 @@
 "use client"
 
 import * as React from "react"
-import {
-  IconPlus,
-  IconFileText,
-  IconUsers,
-  IconCalendarEvent,
-  IconSettings,
-  IconSchool,
-  IconBus,
-} from "@tabler/icons-react"
 import Link from "next/link"
 import { Logo } from "@/components/Logo"
 
@@ -25,6 +16,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { useRole } from "@/app/context/RoleContext"
+import { getDashboardNavigation } from "@/components/dashboard-navigation"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onViewChange?: (view: string) => void
@@ -36,70 +28,7 @@ export function AppSidebar({ onViewChange, currentView, ...props }: AppSidebarPr
   
   const isTeacher = user?.role === 'teacher'
   const isSuperuser = user?.isSuperuser || false
-  
-  // Student navigation
-  const studentNavMain = [
-    {
-      title: "Új Igazolás",
-      url: "#new",
-      icon: IconPlus,
-      isPrimary: true,
-    },
-    {
-      title: "Igazolások",
-      url: "#igazolasok",
-      icon: IconFileText,
-    },
-    // Mulasztások menu item (available to all students)
-    {
-      title: "Mulasztások",
-      url: "#mulasztasok",
-      icon: IconSchool,
-      isNew: true,
-    },
-    {
-      title: "Naptár",
-      url: "#naptar",
-      icon: IconCalendarEvent,
-    },
-    // Add Administration for superuser students
-    ...(isSuperuser ? [{
-      title: "Adminisztráció",
-      url: "#adminisztracio",
-      icon: IconSettings,
-    }] : []),
-  ]
-  
-  // Teacher navigation  
-  const teacherNavMain = [
-    {
-      title: "Igazolások",
-      url: "#igazolasok",
-      icon: IconFileText,
-    },
-    {
-      title: "Diákok",
-      url: "#students",
-      icon: IconUsers,
-    },
-    {
-      title: "Naptár",
-      url: "#naptar",
-      icon: IconCalendarEvent,
-    },
-    // Add Közlekedés for superusers
-    ...(isSuperuser ? [{
-      title: "Közlekedés",
-      url: "#kozlekedes",
-      icon: IconBus,
-    }] : []),
-    // Add Administration for superuser teachers
-    ...(isSuperuser ? [{
-      title: "Adminisztráció",
-      url: "#adminisztracio",
-      icon: IconSettings,
-    }] : []),
-  ]
+  const { primary, overflow } = getDashboardNavigation({ isTeacher, isSuperuser })
 
   const userData = {
     name: user?.name || "Felhasználó",
@@ -107,7 +36,7 @@ export function AppSidebar({ onViewChange, currentView, ...props }: AppSidebarPr
     avatar: user?.avatar || "/avatars/default.jpg",
   }
 
-  const navItems = isTeacher ? teacherNavMain : studentNavMain
+  const navItems = [...primary, ...overflow]
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>

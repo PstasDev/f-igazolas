@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { IgazolasStatusBadge } from '@/components/ui/IgazolasStatusBadge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
@@ -81,14 +82,8 @@ function StatusIcon({ allapot }: { allapot: string }) {
 // ------------------------------------------------------------------
 // getStatusBadge helper (kept for the detail view)
 // ------------------------------------------------------------------
-function getStatusBadge(allapot: string) {
-  if (allapot === 'Elfogadva')
-    return <Badge variant="approved">Jóváhagyva</Badge>;
-  if (allapot === 'Elutasítva')
-    return <Badge variant="rejected">Elutasítva</Badge>;
-  if (allapot === 'Hiánypótlásra visszaküldve')
-    return <Badge variant="revision">Hiánypótlásra visszaküldve</Badge>;
-  return <Badge variant="pending">Függőben</Badge>;
+function getStatusBadge(allapot: Igazolas['allapot']) {
+  return <IgazolasStatusBadge status={allapot} />;
 }
 
 // ------------------------------------------------------------------

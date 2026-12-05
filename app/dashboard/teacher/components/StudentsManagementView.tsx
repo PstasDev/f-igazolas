@@ -39,18 +39,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import RubberSegment from '@/components/RubberSegment';
 import { StudentIgazolasokHistory } from './StudentIgazolasokHistory';
 import { apiClient } from '@/lib/api';
 import { DiakjaSignle, DiakjaCreateRequest } from '@/lib/types';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import * as XLSX from 'xlsx';
 
 interface StudentStats {
@@ -67,6 +62,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
   const [students, setStudents] = useState<DiakjaSignle[]>([]);
   const [filteredStudents, setFilteredStudents] = useState<DiakjaSignle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'none'>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
@@ -82,10 +78,11 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
   // Bulk operations - TODO: Implement bulk operations in future
   // const [selectedStudentIds, setSelectedStudentIds] = useState<Set<number>>(new Set());
 
-  const fetchStudents = useCallback(async () => {
+  const fetchStudents = useCallback(async (forceRefresh = false) => {
     try {
-      setIsLoading(true);
-      const studentsData = await apiClient.getDiakjaim(classId);
+      if (forceRefresh) setIsRefreshing(true);
+      else setIsLoading(true);
+      const studentsData = await apiClient.getDiakjaim(classId, forceRefresh);
       setStudents(studentsData);
       setFilteredStudents(studentsData);
     } catch (error) {
@@ -93,6 +90,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
       toast.error('Hiba történt a diákok betöltésekor');
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   }, [classId]);
 
@@ -238,7 +236,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
       if (response.created_count > 0) {
         toast.success(response.message);
         setIsAddDialogOpen(false);
-        await fetchStudents(); // Refresh the list
+        await fetchStudents(true); // Refresh the list without showing a full-page loader
       } else {
         toast.warning('Nem sikerült diákokat létrehozni');
       }
@@ -328,61 +326,86 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
 
   if (isLoading) {
     return (
-      <Card>
-        <CardContent className="flex justify-center items-center py-12">
-          <div className="space-y-2 text-center">
-            <Spinner className="mx-auto h-6 w-6" />
-            <p className="text-sm text-muted-foreground">Osztály diákjainak betöltése...</p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="min-w-0 space-y-6" role="status" aria-label="Diákok betöltése" aria-busy="true">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {['students', 'pending-students', 'all-records', 'pending-records'].map((key) => (
+            <Card key={key}>
+              <CardContent className="space-y-2 p-4 sm:pt-6">
+                <Skeleton className="h-7 w-12" />
+                <Skeleton className="h-3 w-24 max-w-full" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <Card>
+          <CardContent className="space-y-3 p-4 sm:p-6">
+            <Skeleton className="h-9 w-full sm:max-w-sm" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-56 max-w-full" />
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {['row-1', 'row-2', 'row-3', 'row-4'].map((key) => (
+              <Skeleton key={key} className="h-14 w-full" />
+            ))}
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Overview Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Card>
-          <CardContent className="pt-6">
-            <div className="text-2xl font-bold">{totalStats.totalStudents}</div>
+          <CardContent className="p-4 sm:pt-6">
+            <div className="text-xl font-bold tabular-nums sm:text-2xl">{totalStats.totalStudents}</div>
             <p className="text-xs text-muted-foreground">Összes diák</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
-            <div className="text-2xl font-bold text-orange-600">{totalStats.studentsWithPending}</div>
+          <CardContent className="p-4 sm:pt-6">
+            <div className="text-xl font-bold tabular-nums text-orange-600 sm:text-2xl">{totalStats.studentsWithPending}</div>
             <p className="text-xs text-muted-foreground">Függőben lévő diák</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
-            <div className="text-2xl font-bold">{totalStats.totalIgazolasok}</div>
+          <CardContent className="p-4 sm:pt-6">
+            <div className="text-xl font-bold tabular-nums sm:text-2xl">{totalStats.totalIgazolasok}</div>
             <p className="text-xs text-muted-foreground">Összes igazolás</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
-            <div className="text-2xl font-bold text-orange-600">{totalStats.totalPendingIgazolasok}</div>
+          <CardContent className="p-4 sm:pt-6">
+            <div className="text-xl font-bold tabular-nums text-orange-600 sm:text-2xl">{totalStats.totalPendingIgazolasok}</div>
             <p className="text-xs text-muted-foreground">Függőben lévő igazolás</p>
           </CardContent>
         </Card>
       </div>
 
       <Tabs defaultValue="list" className="w-full">
-        <div className="flex items-center justify-between">
-          <TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="w-full sm:w-fit">
             <TabsTrigger value="list">Diákok listája</TabsTrigger>
           </TabsList>
           
-          <div className="flex items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => fetchStudents()}
-              disabled={isLoading}
+              onClick={() => fetchStudents(true)}
+              disabled={isLoading || isRefreshing}
+              className="w-full sm:w-auto"
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className={`h-4 w-4 sm:mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
               Frissítés
             </Button>
             <DropdownMenu>
@@ -390,6 +413,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="w-full sm:w-auto"
                 >
                   <Download className="h-4 w-4 mr-2" />
                   Export
@@ -410,12 +434,12 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
             </DropdownMenu>
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
               <DialogTrigger asChild>
-                <Button size="sm" onClick={handleAddStudent}>
+                <Button size="sm" onClick={handleAddStudent} className="col-span-2 w-full sm:col-span-1 sm:w-auto">
                   <UserPlus className="h-4 w-4 mr-2" />
                   Diák hozzáadása
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+              <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto sm:w-full">
                 <DialogHeader>
                   <DialogTitle>Új diákok hozzáadása</DialogTitle>
                   <DialogDescription>
@@ -425,8 +449,8 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                 
                 <div className="space-y-4">
                   {newStudents.map((student, index) => (
-                    <div key={index} className="flex items-end gap-2 p-4 border rounded-lg">
-                      <div className="flex-1">
+                    <div key={index} className="grid grid-cols-1 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:p-4">
+                      <div className="min-w-0">
                         <Label htmlFor={`lastName-${index}`}>Vezetéknév</Label>
                         <Input
                           id={`lastName-${index}`}
@@ -435,7 +459,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                           placeholder="Kovács"
                         />
                       </div>
-                      <div className="flex-1">
+                      <div className="min-w-0">
                         <Label htmlFor={`firstName-${index}`}>Keresztnév</Label>
                         <Input
                           id={`firstName-${index}`}
@@ -444,7 +468,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                           placeholder="János"
                         />
                       </div>
-                      <div className="flex-1">
+                      <div className="min-w-0">
                         <Label htmlFor={`email-${index}`}>Email</Label>
                         <Input
                           id={`email-${index}`}
@@ -457,9 +481,11 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
+                        size="icon"
                         onClick={() => handleRemoveStudentRow(index)}
                         disabled={newStudents.length === 1}
+                        aria-label={`Diák sorának eltávolítása: ${index + 1}. sor`}
+                        className="justify-self-end"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -481,12 +507,14 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                   <Button
                     variant="outline"
                     onClick={() => setIsAddDialogOpen(false)}
+                    className="w-full sm:w-auto"
                   >
                     Mégse
                   </Button>
                   <Button
                     onClick={handleSubmitNewStudents}
                     disabled={isAddingStudents}
+                    className="w-full sm:w-auto"
                   >
                     {isAddingStudents && <Spinner className="mr-2 h-4 w-4" />}
                     Diákok létrehozása
@@ -501,41 +529,47 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
           {/* Filters */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="flex-1">
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                <div className="min-w-0 flex-1">
                   <div className="relative">
                     <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Keresés név, email vagy felhasználónév alapján..."
+                      aria-label="Keresés név, email vagy felhasználónév alapján"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className="pl-8"
                     />
                   </div>
                 </div>
-                <div className="w-48">
-                  <Select 
-                    value={statusFilter} 
-                    onValueChange={(value: 'all' | 'active' | 'pending' | 'none') => setStatusFilter(value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Státusz szűrő" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Összes diák</SelectItem>
-                      <SelectItem value="pending">Függőben lévő igazolással</SelectItem>
-                      <SelectItem value="active">Van igazolása</SelectItem>
-                      <SelectItem value="none">Nincs igazolása</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="w-full min-w-0 sm:w-auto">
+                  <RubberSegment
+                    aria-label="Diákok szűrése igazolás alapján"
+                    value={statusFilter}
+                    onChange={(value) => setStatusFilter(value as typeof statusFilter)}
+                    size="lg"
+                    inset={0}
+                    trackColor="var(--muted)"
+                    thumbColor="var(--background)"
+                    textColor="var(--muted-foreground)"
+                    activeTextColor="var(--foreground)"
+                    className="w-full sm:w-[320px]"
+                    items={[
+                      { value: 'all', label: 'Mind' },
+                      { value: 'pending', label: 'Függő' },
+                      { value: 'active', label: 'Aktív' },
+                      { value: 'none', label: 'Nincs' },
+                    ]}
+                  />
                 </div>
               </div>
               
               {/* Date Range Filter */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Igazolások ettől</Label>
+                  <Label htmlFor="student-date-from" className="text-sm font-medium">Igazolások ettől</Label>
                   <Input
+                    id="student-date-from"
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
@@ -543,8 +577,9 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Igazolások eddig</Label>
+                  <Label htmlFor="student-date-to" className="text-sm font-medium">Igazolások eddig</Label>
                   <Input
+                    id="student-date-to"
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
@@ -563,8 +598,8 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                 Összesen: {filteredStudents.length} diák {searchTerm || statusFilter !== 'all' || dateFrom || dateTo ? `(${students.length} diákból szűrve)` : ''}
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-0 sm:p-6">
-              <div className="w-full overflow-x-auto">
+            <CardContent className="min-w-0 p-0 sm:p-6">
+              <div className="hidden w-full overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -661,13 +696,46 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
                 </Table>
               </div>
               
-              {/* Mobile-friendly info card for hidden columns */}
-              {filteredStudents.length > 0 && (
-                <div className="lg:hidden mt-4 px-4 py-3 bg-muted/50 rounded-lg text-xs text-muted-foreground">
-                  <p className="font-medium mb-1">💡 Tipp:</p>
-                  <p>További részletekért koppints a <Eye className="inline h-3 w-3" /> ikonra, vagy forgasd el az eszközöd.</p>
-                </div>
-              )}
+              <div className="space-y-3 px-4 pb-4 md:hidden">
+                {filteredStudents.length === 0 ? (
+                  <div className="py-8 text-center text-sm text-muted-foreground">
+                    Nincs megjeleníthető diák
+                  </div>
+                ) : filteredStudents.map((student) => {
+                  const stats = calculateStudentStats(student);
+                  const displayName = `${student.last_name || ''} ${student.first_name || ''}`.trim() || student.username;
+
+                  return (
+                    <button
+                      key={student.id}
+                      type="button"
+                      onClick={() => handleViewStudent(student)}
+                      aria-label={`Diák megtekintése: ${displayName}`}
+                      className="w-full rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{displayName}</p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {student.email || `@${student.username}`}
+                          </p>
+                        </div>
+                        <Eye className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
+                        <span className={stats.pending > 0 ? 'font-medium text-orange-600 dark:text-orange-400' : 'text-muted-foreground'}>
+                          {stats.pending > 0 ? `${stats.pending} függő igazolás` : 'Nincs függő igazolás'}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {student.last_action
+                            ? `Utolsó aktivitás: ${new Date(student.last_action).toLocaleDateString('hu-HU')}`
+                            : 'Még nem jelentkezett be'}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -675,21 +743,21 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
 
       {/* Student Detail Sheet */}
       <Sheet open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
+        <SheetContent className="w-full max-w-none overflow-hidden p-0 sm:max-w-2xl">
           {selectedStudent && (
-            <>
-              <SheetHeader>
+            <div className="flex h-full min-h-0 flex-col">
+              <SheetHeader className="shrink-0 border-b bg-background p-4 pr-12 sm:p-6 sm:pr-14">
                 <SheetTitle>
-                  {selectedStudent.last_name} {selectedStudent.first_name}
+                  {`${selectedStudent.last_name || ''} ${selectedStudent.first_name || ''}`.trim() || selectedStudent.username}
                 </SheetTitle>
                 <SheetDescription>
                   @{selectedStudent.username} • {selectedStudent.email || 'Nincs email'}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-6">
-                <StudentIgazolasokHistory studentId={selectedStudent.id.toString()} classId={classId} />
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                <StudentIgazolasokHistory student={selectedStudent} />
               </div>
-            </>
+            </div>
           )}
         </SheetContent>
       </Sheet>

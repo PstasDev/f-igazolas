@@ -26,6 +26,9 @@ function getActiveStyle(allapot: IgazolasAllapot, isCorrection: boolean, isFTV: 
     if (allapot === 'Elutasítva') return 'bg-red-500 text-white ring-1 ring-red-300/50 shadow-[0_0_6px_1px_rgba(239,68,68,0.6)]'
     return 'bg-purple-500 text-white ring-1 ring-purple-300/50 shadow-[0_0_6px_1px_rgba(168,85,247,0.6)]'
   }
+  if (allapot === 'Hiánypótlásra visszaküldve') {
+    return 'bg-orange-500 text-white ring-1 ring-orange-300/50 shadow-[0_0_6px_1px_rgba(249,115,22,0.6)]'
+  }
   if (isFTV) {
     if (allapot === 'Elfogadva') return 'bg-green-500 text-white ring-1 ring-green-300/50 shadow-[0_0_6px_1px_rgba(34,197,94,0.6)]'
     if (allapot === 'Elutasítva') return 'bg-red-500 text-white ring-1 ring-red-300/50 shadow-[0_0_6px_1px_rgba(239,68,68,0.6)]'
@@ -33,12 +36,11 @@ function getActiveStyle(allapot: IgazolasAllapot, isCorrection: boolean, isFTV: 
   }
   if (allapot === 'Elfogadva') return 'bg-green-500 text-white ring-1 ring-green-300/50 shadow-[0_0_6px_1px_rgba(34,197,94,0.6)]'
   if (allapot === 'Elutasítva') return 'bg-red-500 text-white ring-1 ring-red-300/50 shadow-[0_0_6px_1px_rgba(239,68,68,0.6)]'
-  if (allapot === 'Hiánypótlásra visszaküldve') return 'bg-orange-500 text-white ring-1 ring-orange-300/50 shadow-[0_0_6px_1px_rgba(249,115,22,0.6)]'
   return 'bg-blue-500 text-white ring-1 ring-blue-300/50 shadow-[0_0_6px_1px_rgba(59,130,246,0.6)]' // Függőben
 }
 
-// Dark, low-contrast square used for an inactive period/day slot.
-const INACTIVE_STYLE = 'bg-neutral-950 text-neutral-700 border border-neutral-800/80'
+// Subtle inactive square that stays legible in both light and dark themes.
+const INACTIVE_STYLE = 'bg-muted text-muted-foreground border border-border/80 dark:bg-neutral-950 dark:text-neutral-700 dark:border-neutral-800/80'
 
 /**
  * Compact read-only period/day grid for card/list rows. For single-day
@@ -62,7 +64,7 @@ export function PeriodSquaresMini({
     const activeStyle = getActiveStyle(allapot, false, false)
 
     return (
-      <div className={`flex items-center gap-0.5 ${className}`} aria-label="Érintett napok">
+      <div className={`flex items-center gap-0.5 ${className}`} role="img" aria-label="Érintett napok">
         {visibleDays.map((day, i) => (
           <span
             key={i}
@@ -84,7 +86,7 @@ export function PeriodSquaresMini({
   if (!hours || hours.length === 0) return null
 
   return (
-    <div className={`flex gap-0.5 ${className}`} aria-label="Érintett órák">
+    <div className={`flex gap-0.5 ${className}`} role="img" aria-label="Érintett órák">
       {PERIODS.map((h) => {
         const isCorrectionHour = correctedHours.includes(h)
         const isFTVHour = fromFTV && hours.includes(h)

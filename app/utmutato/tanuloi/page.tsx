@@ -1,6 +1,7 @@
 "use client";
 
 import Head from "next/head";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -66,10 +67,18 @@ export default function TanuloiUtmutato() {
       <div className="min-h-screen bg-background">
         {/* Navigation Bar */}
         <div className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-          <div className="container flex h-16 items-center justify-between px-4">
-            <div className="flex items-center gap-2">
-              <Home className="h-5 w-5 text-muted-foreground" />
-              <span className="font-semibold">Tanulói útmutató</span>
+          <div className="container flex h-16 items-center justify-between gap-3 px-4">
+            <Link href="/bemutato" className="flex min-w-0 items-center gap-2 rounded-md text-foreground hover:text-primary">
+              <Home className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <span className="truncate font-semibold">Igazoláskezelő</span>
+            </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button asChild size="sm" variant="ghost" className="hidden sm:inline-flex">
+                <Link href="/utmutato/osztalyfonoki">Osztályfőnöki útmutató</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/login">Bejelentkezés</Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -87,14 +96,35 @@ export default function TanuloiUtmutato() {
             </p>
           </div>
 
+          <nav aria-label="Tanulói útmutató fejezetei" className="rounded-2xl border bg-card p-4 shadow-sm print:hidden">
+            <p className="text-sm font-semibold">Ugrás egy fejezethez</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                ["#bejelentkezes", "Bejelentkezés"],
+                ["#ftv-szinkron", "FTV-szinkron"],
+                ["#uj-igazolas", "Új igazolás"],
+                ["#dokumentum", "Dokumentum"],
+                ["#bkk-mav", "BKK/MÁV"],
+                ["#statusz", "Státuszok"],
+                ["#reszletek", "Részletek"],
+                ["#tippek", "Tippek"],
+                ["#segitseg", "Segítség"],
+              ].map(([href, label]) => (
+                <Link key={href} href={href} className="rounded-full border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-foreground">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </nav>
+
           <Separator />
 
           {/* Introduction */}
-          <section className="space-y-4">
+          <section id="bevezetes" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Bevezetés</h2>
             <p className="text-muted-foreground leading-relaxed">
               Ez az útmutató segít eligazodni az igazoláskezelő rendszerben. A rendszer lehetővé teszi, 
-              hogy egyszerűen és gyorsan benyújts hiányzási igazolásokat, nyomon kövesd azok státuszát, 
+              hogy egyszerűen és gyorsan benyújts mulasztások igazolásait, nyomon kövesd azok státuszát, 
               és kommunikálj az osztályfőnököddel.
             </p>
           </section>
@@ -102,7 +132,7 @@ export default function TanuloiUtmutato() {
           <Separator />
 
           {/* Login */}
-          <section className="space-y-4">
+          <section id="bejelentkezes" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 1
@@ -134,7 +164,7 @@ export default function TanuloiUtmutato() {
           <Separator />
 
           {/* Dashboard Overview */}
-          <section className="space-y-4">
+          <section id="iranyitopult" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 2
@@ -174,7 +204,7 @@ export default function TanuloiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* FTV Automatic Sync */}
-          <section className="space-y-4">
+          <section id="ftv-szinkron" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 3
@@ -261,7 +291,7 @@ export default function TanuloiUtmutato() {
           <Separator />
 
           {/* Creating New Request */}
-          <section className="space-y-4">
+          <section id="uj-igazolas" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 4
@@ -396,7 +426,7 @@ export default function TanuloiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Document Upload */}
-          <section className="space-y-4">
+          <section id="dokumentum" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 5
@@ -458,7 +488,7 @@ export default function TanuloiUtmutato() {
           <Separator />
 
           {/* BKK Verification */}
-          <section className="space-y-4">
+          <section id="bkk-mav" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 6
@@ -518,7 +548,7 @@ export default function TanuloiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Status Tracking */}
-          <section className="space-y-4">
+          <section id="statusz" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 7
@@ -578,7 +608,7 @@ export default function TanuloiUtmutato() {
           <Separator />
 
           {/* Details View */}
-          <section className="space-y-4">
+          <section id="reszletek" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2">
               <span className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-bold">
                 8
@@ -626,7 +656,7 @@ export default function TanuloiUtmutato() {
           <Separator className="print-page-break" />
 
           {/* Tips & Best Practices */}
-          <section className="space-y-4">
+          <section id="tippek" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Tippek és jó gyakorlatok</h2>
             
             <div className="space-y-3">
@@ -680,7 +710,7 @@ export default function TanuloiUtmutato() {
           <Separator />
 
           {/* Support */}
-          <section className="space-y-4">
+          <section id="segitseg" className="scroll-mt-24 space-y-4">
             <h2 className="text-2xl font-semibold">Segítség és támogatás</h2>
             
             <div className="space-y-3">

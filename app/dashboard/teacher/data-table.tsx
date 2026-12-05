@@ -107,12 +107,18 @@ import { getPeriodSchedule } from "@/lib/periods"
 import * as XLSX from 'xlsx'
 import { useFrontendConfig } from "@/app/context/FrontendConfigContext"
 import { HianyPotlasDialog } from "./components/HianyPotlasDialog"
+import SwipeRow, { type SwipeAction } from '@/components/SwipeRow'
+import RubberSegment from '@/components/RubberSegment'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
   onDataChange?: () => void
   onOptimisticUpdate?: (id: string, newAllapot: string) => void
+  onApprove?: (id: string) => Promise<boolean>
+  onReject?: (id: string) => Promise<boolean>
+  undoAction?: { id: string; busy?: boolean } | null
+  onUndoAction?: (id: string) => Promise<boolean>
   ftvSyncStatus?: React.ReactNode
   showFtvFeatures?: boolean
 }
@@ -160,24 +166,24 @@ export function getSubmissionDelayForegroundClass(startDate: string, submittedAt
 function MobileStatusIcon({ allapot }: { allapot: string }) {
   if (allapot === 'Elfogadva')
     return (
-      <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-green-500/15 text-green-400" title="Elfogadva">
+      <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-green-500/15 text-green-700 dark:text-green-400" title="Elfogadva">
         <Check className="h-3.5 w-3.5" />
       </div>
     )
   if (allapot === 'Elutasítva')
     return (
-      <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-red-500/15 text-red-400" title="Elutasítva">
+      <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-red-500/15 text-red-700 dark:text-red-400" title="Elutasítva">
         <X className="h-3.5 w-3.5" />
       </div>
     )
   if (allapot === 'Hiánypótlásra visszaküldve')
     return (
-      <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-orange-500/15 text-orange-400" title="Hiánypótlás">
+      <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-orange-500/15 text-orange-700 dark:text-orange-400" title="Hiánypótlás">
         <AlertTriangle className="h-3.5 w-3.5" />
       </div>
     )
   return (
-    <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-blue-500/15 text-blue-400" title="Függőben">
+    <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-blue-500/15 text-blue-700 dark:text-blue-400" title="Függőben">
       <Clock className="h-3.5 w-3.5" />
     </div>
   )
@@ -188,6 +194,10 @@ export function DataTable<TData, TValue>({
   data,
   onDataChange,
   onOptimisticUpdate,
+  onApprove,
+  onReject,
+  undoAction,
+  onUndoAction,
   ftvSyncStatus,
   showFtvFeatures = false,
 }: DataTableProps<TData, TValue>) {
@@ -227,6 +237,18 @@ export function DataTable<TData, TValue>({
   // Attachment image state for server-stored images
   const [attachmentBlobUrl, setAttachmentBlobUrl] = React.useState<string | null>(null)
   const [isImageFullscreen, setIsImageFullscreen] = React.useState(false)
+
+  // Keep the open details sheet in sync when a parent quick action updates the
+  // selected record (for example after confirming an iskolaérdekű rejection).
+  React.useEffect(() => {
+    if (!selectedRow) return
+    const updated = (data as unknown as IgazolasTableRow[]).find((row) => row.id === selectedRow.id)
+    if (!updated || updated.allapot === selectedRow.allapot) return
+    setSelectedRow((current) => current && current.id === updated.id
+      ? { ...current, ...updated }
+      : current
+    )
+  }, [data, selectedRow?.id])
 
   // Track when data is ready (has loaded at least once)
   React.useEffect(() => {
@@ -283,6 +305,16 @@ export function DataTable<TData, TValue>({
       .catch(() => {})
     return () => { cancelled = true }
   }, [selectedRow?.id, selectedRow?.image_url])
+
+  React.useEffect(() => {
+    if (!selectedRow) return
+    const updated = (data as unknown as IgazolasTableRow[]).find((row) => row.id === selectedRow.id)
+    if (!updated || updated.allapot === selectedRow.allapot) return
+    setSelectedRow((current) => current && current.id === updated.id
+      ? { ...current, ...updated }
+      : current
+    )
+  }, [data, selectedRow?.id])
 
   // Debug: Log config changes
   React.useEffect(() => {
@@ -480,6 +512,14 @@ export function DataTable<TData, TValue>({
 
   const handleApprove = () => {
     if (!selectedRow) return
+    if (onApprove) {
+      void onApprove(selectedRow.id).then((succeeded) => {
+        if (!succeeded) return
+        setSelectedRow((current) => current ? { ...current, allapot: 'Elfogadva' } : null)
+        setIsSheetOpen(false)
+      })
+      return
+    }
     if (selectedRow.allapot === 'Hiánypótlásra visszaküldve') {
       setPendingConfirmAction('Elfogadva')
       setConfirmActionOpen(true)
@@ -516,6 +556,14 @@ export function DataTable<TData, TValue>({
 
   const handleReject = () => {
     if (!selectedRow) return
+    if (onReject) {
+      void onReject(selectedRow.id).then((succeeded) => {
+        if (!succeeded) return
+        setSelectedRow((current) => current ? { ...current, allapot: 'Elutasítva' } : null)
+        setIsSheetOpen(false)
+      })
+      return
+    }
     if (selectedRow.allapot === 'Hiánypótlásra visszaküldve') {
       setPendingConfirmAction('Elutasítva')
       setConfirmActionOpen(true)
@@ -1046,37 +1094,24 @@ export function DataTable<TData, TValue>({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Státusz</Label>
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Válassz státuszt" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-muted-foreground"></div>
-                        Minden státusz
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="pending">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400"></div>
-                        Függőben
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="approved">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400"></div>
-                        Jóváhagyva
-                      </div>
-                    </SelectItem>
-                    <SelectItem value="rejected">
-                      <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-red-500 dark:bg-red-400"></div>
-                        Elutasítva
-                      </div>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                <RubberSegment
+                  aria-label="Igazolások szűrése státusz alapján"
+                  value={filterStatus}
+                  onChange={setFilterStatus}
+                  size="md"
+                  inset={0}
+                  trackColor="var(--muted)"
+                  thumbColor="var(--background)"
+                  textColor="var(--muted-foreground)"
+                  activeTextColor="var(--foreground)"
+                  className="w-full"
+                  items={[
+                    { value: 'all', label: <span aria-label="Minden státusz" title="Minden státusz">Mind</span> },
+                    { value: 'pending', label: <span aria-label="Függőben" title="Függőben">Függő</span> },
+                    { value: 'approved', label: <span aria-label="Jóváhagyva" title="Jóváhagyva">Elfogad</span> },
+                    { value: 'rejected', label: <span aria-label="Elutasítva" title="Elutasítva">Elutas.</span> },
+                  ]}
+                />
               </div>
 
               <div className="space-y-2">
@@ -1292,7 +1327,7 @@ export function DataTable<TData, TValue>({
             </div>
           )}
 
-        {/* Mobile Card List (< md) - flat, compact, teacher-focused anatomy: student name & class is primary */}
+        {/* Mobile card list with non-destructive swipe-to-reveal actions. */}
         <div className="md:hidden space-y-1.5">
           {getFilteredData.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
@@ -1304,49 +1339,109 @@ export function DataTable<TData, TValue>({
             getFilteredData.map((item) => {
               const typeInfo = getIgazolasType(item.type)
               const allapot = item.allapot
+              const canReview = allapot === 'Függőben' || allapot === 'Hiánypótlásra visszaküldve'
+              const canUndoRecentAction = undoAction?.id === item.id && !!onUndoAction
+              const openDetails = () => handleRowClick(item as TData)
+              const swipeActions: SwipeAction[] = canUndoRecentAction
+                ? [
+                    {
+                      id: 'undo',
+                      label: 'Visszavonás',
+                      icon: <RotateCcw className="h-4 w-4" aria-hidden="true" />,
+                      color: '#d97706',
+                      dismiss: false,
+                      onSelect: () => { if (onUndoAction) void onUndoAction(item.id) },
+                    },
+                  ]
+                : canReview
+                ? [
+                    {
+                      id: 'approve',
+                      label: 'Jóváhagy',
+                      icon: <Check className="h-4 w-4" aria-hidden="true" />,
+                      color: '#16a34a',
+                      dismiss: false,
+                      onSelect: () => onApprove ? void onApprove(item.id) : openDetails(),
+                    },
+                    {
+                      id: 'reject',
+                      label: 'Elutasít',
+                      icon: <X className="h-4 w-4" aria-hidden="true" />,
+                      color: '#dc2626',
+                      dismiss: false,
+                      onSelect: () => onReject ? void onReject(item.id) : openDetails(),
+                    },
+                  ]
+                : [
+                    {
+                      id: 'details',
+                      label: 'Részletek',
+                      icon: <FileText className="h-4 w-4" aria-hidden="true" />,
+                      color: '#475569',
+                      dismiss: false,
+                      onSelect: openDetails,
+                    },
+                  ]
               return (
-                <div
+                <SwipeRow
                   key={item.id}
-                  onClick={() => handleRowClick(item as TData)}
-                  className="flex items-center gap-2.5 bg-neutral-900 border border-neutral-800 rounded-lg p-2.5 cursor-pointer active:opacity-70 transition-opacity"
+                  label={`Igazolás ${item.studentName} részére`}
+                  actions={swipeActions}
+                  actionColor={canUndoRecentAction ? '#d97706' : canReview ? '#16a34a' : '#475569'}
+                  drawerColor="var(--muted)"
+                  rowColor="var(--card)"
+                  textColor="var(--card-foreground)"
+                  direction="left"
+                  actionWidth={88}
+                  height={104}
+                  fullSwipe={canUndoRecentAction || canReview}
+                  haptic={false}
+                  onTap={openDetails}
+                  disabled={canUndoRecentAction && !!undoAction?.busy}
+                  className="rounded-lg border border-border"
                 >
-                  {/* Left: category icon */}
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center text-lg shrink-0 ${typeInfo.bgClass}`}>
-                    {typeInfo.emoji}
-                  </div>
-
-                  {/* Middle: type/date, student name & reason (equal focus), period squares */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide font-semibold text-neutral-500">
-                      <span className="truncate">{typeInfo.name}</span>
-                      <span className="shrink-0">·</span>
-                      <span className="shrink-0">{item.date}</span>
+                  <div className="flex w-full min-w-0 items-center gap-2.5">
+                    {/* Left: category icon */}
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-lg shrink-0 ${typeInfo.bgClass}`}>
+                      {typeInfo.emoji}
                     </div>
-                    <p className="text-white font-bold text-sm leading-tight truncate mt-0.5">
-                      {item.studentName} <span className="text-neutral-400 font-normal">{item.studentClass}</span>
-                    </p>
-                    {/* item.status maps to megjegyzes_diak (student reason) in teacher view */}
-                    <p className="text-neutral-300 text-xs font-medium leading-tight truncate mt-0.5">
-                      {item.status && item.status !== 'Nincs megjegyzés' ? item.status : <span className="text-neutral-500 italic font-normal">Nincs megjegyzés</span>}
-                    </p>
-                    <PeriodSquaresMini
-                      hours={item.hours}
-                      correctedHours={item.correctedHours}
-                      fromFTV={item.fromFTV}
-                      allapot={item.allapot}
-                      startDate={item.startDate}
-                      endDate={item.endDate}
-                      className="mt-1.5"
-                    />
-                  </div>
 
-                  {/* Right: compact status icon */}
-                  <MobileStatusIcon allapot={allapot} />
-                </div>
+                    {/* Middle: type/date, student name & reason, period squares */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide font-semibold text-muted-foreground">
+                        <span className="truncate">{typeInfo.name}</span>
+                        <span className="shrink-0">·</span>
+                        <span className="shrink-0">{item.date}</span>
+                      </div>
+                      <p className="text-foreground font-bold text-sm leading-tight truncate mt-0.5">
+                        {item.studentName} <span className="text-muted-foreground font-normal">{item.studentClass}</span>
+                      </p>
+                      {/* item.status maps to megjegyzes_diak (student reason) in teacher view */}
+                      <p className="text-muted-foreground text-xs font-medium leading-tight truncate mt-0.5">
+                        {item.status && item.status !== 'Nincs megjegyzés' ? item.status : <span className="italic font-normal">Nincs megjegyzés</span>}
+                      </p>
+                      <PeriodSquaresMini
+                        hours={item.hours}
+                        correctedHours={item.correctedHours}
+                        fromFTV={item.fromFTV}
+                        allapot={item.allapot}
+                        startDate={item.startDate}
+                        endDate={item.endDate}
+                        className="mt-1.5"
+                      />
+                    </div>
+
+                    <MobileStatusIcon allapot={allapot} />
+                  </div>
+                </SwipeRow>
               )
             })
           )}
         </div>
+        <p className="mt-2 flex items-center gap-1.5 px-1 text-xs text-muted-foreground md:hidden">
+          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Húzd balra a gyorsműveletekhez. Koppintással megnyílnak a részletek.
+        </p>
 
         {/* Table (>= md) */}
         <div className="hidden md:block">

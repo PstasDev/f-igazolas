@@ -98,6 +98,12 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--heading-font-family);
   transition: font-family 0.2s ease;
@@ -293,4 +299,3 @@ h1, h2, h3, h4, h5, h6 {
   width: 1px;
   background: linear-gradient(to right, transparent, hsl(var(--border) / 0.2), transparent);
 }
-

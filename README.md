@@ -82,7 +82,7 @@ Az **Igazoláskezelő** egy átfogó igazoláskezelő rendszer a **Kőbányai Sz
 - **Stílus:** [Tailwind CSS 4](https://tailwindcss.com/) + `tw-animate-css`
 - **UI Komponensek:** [Radix UI](https://www.radix-ui.com/), [Vaul](https://vaul.emilkowal.ski/), [Sonner](https://sonner.emilkowal.ski/)
 - **Ikonok:** [Lucide](https://lucide.dev/), [Tabler Icons](https://tabler.io/icons)
-- **Animációk:** [Framer Motion](https://www.framer.com/motion/), [Three.js](https://threejs.org/) (bejelentkező oldal háttere)
+- **Animációk:** [Framer Motion](https://www.framer.com/motion/), WebGL2-alapú React Bits Heatwave (asztali bejelentkező háttér)
 - **Táblázatok:** [@tanstack/react-table](https://tanstack.com/table/), húzással rendezés: [dnd-kit](https://dndkit.com/)
 - **Diagramok:** [Recharts](https://recharts.org/)
 - **Dátumkezelés:** [date-fns](https://date-fns.org/), [react-day-picker](https://daypicker.dev/)
@@ -248,7 +248,7 @@ f-igazolas/
 │   ├── login-form.tsx      # Belépési módok
 │   ├── first-password-form.tsx / forgot-password-form.tsx
 │   ├── passkey-setup-drawer.tsx / PasskeyAccountSection.tsx
-│   ├── Hyperspeed.tsx      # Animált háttér a bejelentkező oldalon (Three.js)
+│   ├── Heatwave.tsx        # WebGL2-alapú animált háttér a bejelentkező oldalon
 │   └── ...                 # Oldalsáv, fejléc, táblázatok, diagramok
 ├── lib/
 │   ├── api.ts              # Backend API kommunikáció (JWT süti, hibakezelés)

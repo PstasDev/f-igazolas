@@ -478,6 +478,7 @@ class APIClient {
       body: JSON.stringify(data),
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     this.invalidateCachePrefix('/bkk/disruptions/history');
     return result;
   }
@@ -493,6 +494,7 @@ class APIClient {
       body: JSON.stringify({ allapot, megjegyzes_tanar }),
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     this.invalidateCachePrefix('/bkk/disruptions/history');
     return result;
   }
@@ -502,6 +504,7 @@ class APIClient {
       method: 'DELETE',
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     this.invalidateCachePrefix('/bkk/disruptions/history');
     return result;
   }
@@ -516,6 +519,7 @@ class APIClient {
       body: JSON.stringify(data),
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     this.invalidateCachePrefix('/bkk/disruptions/history');
     return result;
   }
@@ -526,6 +530,7 @@ class APIClient {
       method: 'POST',
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     this.invalidateCachePrefix('/bkk/disruptions/history');
     return result;
   }
@@ -536,6 +541,7 @@ class APIClient {
       method: 'POST',
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     return result;
   }
 
@@ -546,6 +552,7 @@ class APIClient {
     formData.append('image', file);
     const result = await this.uploadWithAuth<IgazolasImageUploadResponse>(`/igazolas/${igazolasId}/image`, formData);
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     return result;
   }
 
@@ -558,6 +565,7 @@ class APIClient {
       method: 'DELETE',
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     return result;
   }
 
@@ -572,6 +580,7 @@ class APIClient {
       body: JSON.stringify(data),
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     return result;
   }
 
@@ -583,6 +592,7 @@ class APIClient {
       body: JSON.stringify(data),
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     return result;
   }
 
@@ -597,22 +607,27 @@ class APIClient {
       body: JSON.stringify(data),
     });
     this.invalidateCachePrefix('/igazolas');
+    this.invalidateCachePrefix('/diakjaim');
     return result;
   }
 
   // Diakjaim endpoints (for class teachers only)
 
-  async getDiakjaim(classId?: number): Promise<DiakjaSignle[]> {
+  async getDiakjaim(classId?: number, forceRefresh = false): Promise<DiakjaSignle[]> {
     const query = classId !== undefined ? `?class_id=${classId}` : '';
-    return this.fetchWithAuth<DiakjaSignle[]>(`/diakjaim${query}`);
+    const endpoint = `/diakjaim${query}`;
+    if (forceRefresh) this.clearCache(`GET:${endpoint}`);
+    return this.fetchWithAuth<DiakjaSignle[]>(endpoint);
   }
 
   async createDiakjaim(data: DiakjaCreateRequest[], classId?: number): Promise<DiakjaCreateResponse> {
     const query = classId !== undefined ? `?class_id=${classId}` : '';
-    return this.fetchWithAuth<DiakjaCreateResponse>(`/diakjaim${query}`, {
+    const result = await this.fetchWithAuth<DiakjaCreateResponse>(`/diakjaim${query}`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    this.invalidateCachePrefix('/diakjaim');
+    return result;
   }
 
   // Forgot Password endpoints (these don't require authentication)

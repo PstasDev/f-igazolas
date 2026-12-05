@@ -108,6 +108,13 @@ import { ChangePasswordSection } from "@/components/ChangePasswordSection"
 
 type PageId = "account" | "appearance" | "verification-types" | "experimental" | "info"
 
+interface SettingsDialogProps {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  showTrigger?: boolean
+  triggerClassName?: string
+}
+
 interface NavItem {
   id: PageId
   name: string
@@ -129,8 +136,18 @@ const your_admins = [
                   { name: "Balla Botond", representing: "Rendszerüzemeltetés és fejlesztés", email: "balla.botond.23f@szlgbp.hu" }
                 ]
 
-export function SettingsDialog() {
-  const [open, setOpen] = React.useState(false)
+export function SettingsDialog({
+  open: controlledOpen,
+  onOpenChange,
+  showTrigger = true,
+  triggerClassName,
+}: SettingsDialogProps = {}) {
+  const [internalOpen, setInternalOpen] = React.useState(false)
+  const open = controlledOpen ?? internalOpen
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
   const [activePage, setActivePage] = React.useState<PageId>("account")
   const { theme, toggleTheme } = useTheme()
   const { headingFont, setHeadingFont } = useHeadingFont()
@@ -944,13 +961,15 @@ export function SettingsDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="icon" variant="ghost">
-          <Settings className="h-5 w-5" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="p-0 md:max-w-[700px] lg:max-w-[800px] h-[85vh] md:h-[80vh] flex flex-col">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      {showTrigger && (
+        <DialogTrigger asChild>
+          <Button size="icon" variant="ghost" className={triggerClassName} aria-label="Beállítások">
+            <Settings className="h-5 w-5" />
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent className="flex h-[85dvh] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col p-0 md:h-[80dvh] md:max-w-[700px] lg:max-w-[800px]">
         <DialogTitle className="sr-only">Beállítások</DialogTitle>
         <DialogDescription className="sr-only">
           Itt tudod testreszabni a beállításokat.

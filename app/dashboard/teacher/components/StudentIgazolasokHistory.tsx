@@ -1,298 +1,146 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CalendarDays, Clock3, FileText } from 'lucide-react';
+import { getIgazolasType, isMultiDayAbsence } from '@/app/dashboard/types';
+import { IgazolasStatusBadge } from '@/components/ui/IgazolasStatusBadge';
+import { PeriodSquaresMini } from '@/components/PeriodSquaresMini';
 import { Badge } from '@/components/ui/badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Calendar, Clock, CheckCircle2, XCircle } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { apiClient } from '@/lib/api';
-import { Igazolas } from '@/lib/types';
-import { getIgazolasType, isMultiDayAbsence, buildCalendarGrid, getDayOfWeekShort } from '@/app/dashboard/types';
-import { toast } from 'sonner';
-import { Spinner } from '@/components/ui/spinner';
+import type { DiakjaSignle } from '@/lib/types';
+import { mapApiResponseToPeriods } from '@/lib/periods';
 
 interface StudentIgazolasokHistoryProps {
-  studentId: string;
-  classId?: number;
+  student: DiakjaSignle;
 }
 
-interface StudentStats {
-  total: number;
-  pending: number;
-  approved: number;
-  rejected: number;
-  totalHours: number;
+function formatAbsenceDate(start: string, end: string) {
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  const startLabel = startDate.toLocaleDateString('hu-HU');
+
+  if (!isMultiDayAbsence(start, end)) return startLabel;
+
+  return `${startLabel} – ${endDate.toLocaleDateString('hu-HU')}`;
 }
 
-export function StudentIgazolasokHistory({ studentId, classId }: StudentIgazolasokHistoryProps) {
-  const [igazolasok, setIgazolasok] = useState<Igazolas[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [stats, setStats] = useState<StudentStats>({
-    total: 0,
-    pending: 0,
-    approved: 0,
-    rejected: 0,
-    totalHours: 0,
-  });
+export function StudentIgazolasokHistory({ student }: StudentIgazolasokHistoryProps) {
+  const igazolasok = [...student.igazolasok].sort(
+    (a, b) => new Date(b.rogzites_datuma).getTime() - new Date(a.rogzites_datuma).getTime()
+  );
 
-  useEffect(() => {
-    const fetchIgazolasok = async () => {
-      try {
-        setIsLoading(true);
-        const allIgazolasok = await apiClient.listIgazolas('cached', false, classId);
-        
-        // Filter by student ID
-        const studentIgazolasok = allIgazolasok.filter(
-          i => i.profile.user.id.toString() === studentId
-        );
-
-        setIgazolasok(studentIgazolasok);
-
-        // Calculate stats
-        const totalHours = studentIgazolasok.reduce((sum, i) => {
-          // Only count hours from igazolások where beleszamit is true (hivatalos mulasztás)
-          if (i.tipus.beleszamit) {
-            const start = new Date(i.eleje);
-            const end = new Date(i.vege);
-            const hours = Math.abs(end.getTime() - start.getTime()) / 36e5;
-            return sum + hours;
-          }
-          return sum;
-        }, 0);
-
-        setStats({
-          total: studentIgazolasok.length,
-          pending: studentIgazolasok.filter(
-            i => i.allapot === 'Függőben'
-          ).length,
-          approved: studentIgazolasok.filter(i => i.allapot === 'Elfogadva').length,
-          rejected: studentIgazolasok.filter(i => i.allapot === 'Elutasítva').length,
-          totalHours: Math.round(totalHours),
-        });
-      } catch (error) {
-        console.error('Failed to fetch igazolások:', error);
-        toast.error('Hiba történt az igazolások betöltésekor');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchIgazolasok();
-  }, [studentId, classId]);
-
-  const getStatusBadge = (allapot: string) => {
-    if (allapot === 'Elfogadva') {
-      return <Badge variant="approved" className="flex items-center gap-1 w-fit">
-        <CheckCircle2 className="h-3 w-3" /> Jóváhagyva
-      </Badge>;
-    } else if (allapot === 'Elutasítva') {
-      return <Badge variant="rejected" className="flex items-center gap-1 w-fit">
-        <XCircle className="h-3 w-3" /> Elutasítva
-      </Badge>;
-    }
-    return <Badge variant="warning" className="flex items-center gap-1 w-fit">
-      <Clock className="h-3 w-3" /> Függőben
-    </Badge>;
-  };
-
-  const getHoursFromDateRange = (start: string, end: string) => {
-    const startDate = new Date(start);
-    const endDate = new Date(end);
-    const startHour = startDate.getHours();
-    const endHour = endDate.getHours();
-    
-    const hours: number[] = [];
-    for (let h = Math.max(0, startHour - 8); h <= Math.min(8, endHour - 8); h++) {
-      if (h >= 0 && h <= 8) {
-        hours.push(h);
-      }
-    }
-    return hours;
-  };
-
-  const getHoursDisplay = (start: string, end: string) => {
-    const hours = getHoursFromDateRange(start, end);
-    return hours.map(h => (
-      <span
-        key={h}
-        className="inline-flex items-center justify-center w-6 h-6 text-xs font-medium rounded bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-      >
-        {h}
-      </span>
-    ));
-  };
-
-  if (isLoading) {
-    return (
-      <div className="py-4">
-        <div className="flex items-center justify-center gap-2 py-8">
-          <Spinner className="h-5 w-5" />
-          <span className="text-sm text-muted-foreground">Igazolások betöltése...</span>
-        </div>
-      </div>
-    );
-  }
+  const stats = [
+    { label: 'Összes', value: igazolasok.length, className: 'text-foreground' },
+    {
+      label: 'Függőben',
+      value: igazolasok.filter((item) => item.allapot === 'Függőben').length,
+      className: 'text-blue-600 dark:text-blue-400',
+    },
+    {
+      label: 'Elfogadva',
+      value: igazolasok.filter((item) => item.allapot === 'Elfogadva').length,
+      className: 'text-green-600 dark:text-green-400',
+    },
+    {
+      label: 'Elutasítva',
+      value: igazolasok.filter((item) => item.allapot === 'Elutasítva').length,
+      className: 'text-red-600 dark:text-red-400',
+    },
+    {
+      label: 'Hiánypótlás',
+      value: igazolasok.filter((item) => item.allapot === 'Hiánypótlásra visszaküldve').length,
+      className: 'text-orange-600 dark:text-orange-400',
+    },
+  ];
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Függőben</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-orange-600">{stats.pending}</div>
-          </CardContent>
-        </Card>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {stats.map((stat) => (
+          <div key={stat.label} className="min-w-0 rounded-lg border bg-card px-3 py-2.5">
+            <p className="truncate text-xs text-muted-foreground">{stat.label}</p>
+            <p className={`mt-1 text-xl font-semibold tabular-nums ${stat.className}`}>
+              {stat.value}
+            </p>
+          </div>
+        ))}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Igazolások története</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0 sm:p-6">
-          {igazolasok.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Nincs még igazolás
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="min-w-[140px]">Dátum</TableHead>
-                    <TableHead className="min-w-[140px]">Típus</TableHead>
-                    <TableHead className="min-w-[200px]">Órarend</TableHead>
-                    <TableHead className="min-w-[150px] max-w-[250px]">Megjegyzés</TableHead>
-                    <TableHead className="min-w-[120px]">Státusz</TableHead>
-                    <TableHead className="min-w-[100px]">Beküldve</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {igazolasok.map((igazolas) => {
-                    const isMultiDay = isMultiDayAbsence(igazolas.eleje, igazolas.vege);
-                    const startDate = new Date(igazolas.eleje);
-                    const endDate = new Date(igazolas.vege);
-                    
-                    return (
-                      <TableRow key={igazolas.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                            {isMultiDay ? (
-                              <div className="flex flex-col gap-0.5">
-                                <span className="text-sm font-medium">
-                                  {startDate.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}
-                                </span>
-                                <span className="text-xs text-muted-foreground">→</span>
-                                <span className="text-sm font-medium">
-                                  {endDate.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-sm">
-                                {startDate.toLocaleDateString('hu-HU')}
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {(() => {
-                            const typeConfig = getIgazolasType(igazolas.tipus.nev);
-                            return (
-                              <Badge variant="outline" className={`${typeConfig.color} whitespace-nowrap`}>
-                                <span className="mr-1.5">{typeConfig.emoji}</span>
-                                {typeConfig.name}
-                              </Badge>
-                            );
-                          })()}
-                        </TableCell>
-                        <TableCell>
-                          {isMultiDay ? (
-                            <TooltipProvider>
-                              <div className="flex flex-col gap-0.5 w-fit">
-                                {/* Day headers */}
-                                <div className="grid grid-cols-7 gap-0.5">
-                                  {[1, 2, 3, 4, 5, 6, 0].map((dayIndex) => (
-                                    <div
-                                      key={dayIndex}
-                                      className="flex items-center justify-center text-[9px] font-semibold text-muted-foreground uppercase h-4 w-7"
-                                    >
-                                      {getDayOfWeekShort(dayIndex)}
-                                    </div>
-                                  ))}
-                                </div>
-                                
-                                {/* Calendar weeks */}
-                                {buildCalendarGrid(igazolas.eleje, igazolas.vege).map((week, weekIndex) => (
-                                  <div key={weekIndex} className="grid grid-cols-7 gap-0.5">
-                                    {week.map((day, dayIndex) => {
-                                      let bgColor = "period-inactive";
-                                      let glowColor = "";
-                                      let tooltipText = `${day.date.toLocaleDateString('hu-HU', { weekday: 'long' })}\n${day.date.toLocaleDateString('hu-HU')}`;
-                                      
-                                      if (day.isInRange) {
-                                        if (igazolas.allapot === 'Függőben') {
-                                          bgColor = "period-pending";
-                                          glowColor = "period-glow-blue";
-                                          tooltipText += "\nEllenőrzésre vár";
-                                        } else if (igazolas.allapot === 'Elfogadva') {
-                                          bgColor = "period-approved";
-                                          glowColor = "period-glow-green";
-                                          tooltipText += "\nJóváhagyva";
-                                        } else if (igazolas.allapot === 'Elutasítva') {
-                                          bgColor = "period-rejected";
-                                          glowColor = "period-glow-red";
-                                          tooltipText += "\nElutasítva";
-                                        }
-                                      } else {
-                                        tooltipText = `${day.date.toLocaleDateString('hu-HU', { weekday: 'long' })}\n${day.date.toLocaleDateString('hu-HU')}\nNem érintett`;
-                                      }
-                                      
-                                      return (
-                                        <Tooltip key={dayIndex}>
-                                          <TooltipTrigger asChild>
-                                            <span
-                                              className={`inline-flex items-center justify-center w-7 h-7 text-[10px] font-bold rounded-full cursor-help transition-all duration-300 ease-in-out transform ${bgColor} ${day.isInRange ? glowColor : ''} hover:scale-110`}
-                                            >
-                                              {day.dayOfMonth}
-                                            </span>
-                                          </TooltipTrigger>
-                                          <TooltipContent className="bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-800 border-slate-600 dark:border-slate-400 font-medium text-xs whitespace-pre-line max-w-xs shadow-lg">
-                                            {tooltipText}
-                                          </TooltipContent>
-                                        </Tooltip>
-                                      );
-                                    })}
-                                  </div>
-                                ))}
-                              </div>
-                            </TooltipProvider>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {getHoursDisplay(igazolas.eleje, igazolas.vege)}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="max-w-[250px]">
-                          <div className="text-xs text-muted-foreground line-clamp-2" title={igazolas.megjegyzes_diak || igazolas.megjegyzes || 'Nincs megjegyzés'}>
-                            {igazolas.megjegyzes_diak || igazolas.megjegyzes || 'Nincs megjegyzés'}
-                          </div>
-                        </TableCell>
-                        <TableCell>{getStatusBadge(igazolas.allapot)}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          {new Date(igazolas.rogzites_datuma).toLocaleDateString('hu-HU')}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <section aria-labelledby="student-igazolas-history-title" className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="student-igazolas-history-title" className="text-base font-semibold">
+            Igazolások története
+          </h3>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {igazolasok.length} igazolás
+          </span>
+        </div>
+
+        {igazolasok.length === 0 ? (
+          <div className="rounded-xl border border-dashed px-4 py-10 text-center">
+            <FileText className="mx-auto mb-2 h-6 w-6 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm font-medium">Nincs még igazolás</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              A diák beküldött igazolásai itt jelennek meg.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {igazolasok.map((igazolas) => {
+              const typeConfig = getIgazolasType(igazolas.tipus.nev);
+              const { originalPeriods, correctedPeriods } = mapApiResponseToPeriods(
+                igazolas.eleje,
+                igazolas.vege,
+                undefined,
+                undefined,
+                igazolas.reszletes_idopontok
+              );
+              const note = igazolas.megjegyzes_diak?.trim() || 'Nincs megjegyzés';
+
+              return (
+                <article
+                  key={igazolas.id}
+                  className="rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-2">
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span>{formatAbsenceDate(igazolas.eleje, igazolas.vege)}</span>
+                      </div>
+                      <Badge variant="outline" className={`${typeConfig.color} max-w-full whitespace-normal text-left`}>
+                        <span aria-hidden="true">{typeConfig.emoji}</span>
+                        <span className="truncate">{typeConfig.name}</span>
+                      </Badge>
+                    </div>
+                    <IgazolasStatusBadge status={igazolas.allapot} className="max-w-full" />
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground">Érintett órák / napok</p>
+                      <PeriodSquaresMini
+                        hours={originalPeriods}
+                        correctedHours={correctedPeriods}
+                        allapot={igazolas.allapot}
+                        startDate={igazolas.eleje}
+                        endDate={igazolas.vege}
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground">Megjegyzés</p>
+                      <p className="break-words text-sm text-foreground/90">{note}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-1.5 border-t pt-3 text-xs text-muted-foreground">
+                    <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Beküldve: {new Date(igazolas.rogzites_datuma).toLocaleDateString('hu-HU')}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
