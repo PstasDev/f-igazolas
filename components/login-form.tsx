@@ -41,6 +41,7 @@ export function LoginForm({
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [ssoRedirecting, setSsoRedirecting] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -62,14 +63,19 @@ export function LoginForm({
       return;
     }
 
+    setLoginError(null);
     try {
-      await login(username, password);
+      await login(username.trim(), password);
       toast.success('Sikeres bejelentkezés!');
       // Don't manually redirect - let the login page's useEffect handle it
       // This prevents a flash of the login page before redirect
     } catch (error) {
-      const errorMessage = (error as Error)?.message || 'Bejelentkezési hiba';
-      toast.error(errorMessage);
+      const status = (error as { status?: number })?.status;
+      setLoginError(
+        status === 401
+          ? 'Hibás felhasználónév vagy jelszó.'
+          : 'A bejelentkezés most nem sikerült. Ellenőrizd az internetkapcsolatot, majd próbáld újra.'
+      );
       console.error('Login error:', error);
     }
   };
@@ -164,7 +170,7 @@ export function LoginForm({
         </FieldSeparator>
 
         <Field>
-          <Label htmlFor="username">Felhasználónév vagy E-mail cím</Label>
+          <Label htmlFor="username">Felhasználónév vagy e-mail-cím</Label>
           <Input
             id="username"
             type="text"
@@ -190,6 +196,12 @@ export function LoginForm({
             autoComplete="current-password"
           />
         </Field>
+
+        {loginError && (
+          <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive dark:text-red-300">
+            {loginError}
+          </p>
+        )}
 
         <Button
           type="submit"

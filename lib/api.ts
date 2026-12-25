@@ -211,8 +211,8 @@ class APIClient {
 
         // Handle error responses
         if (!response.ok) {
-          // Handle authentication errors (401, 403)
-          if (response.status === 401 || response.status === 403) {
+          // Only 401 means the session is invalid; 403 is a missing permission for this one action
+          if (response.status === 401) {
             this.removeToken();
             if (this.onAuthError) {
               this.onAuthError();
@@ -281,7 +281,7 @@ class APIClient {
     });
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         this.removeToken();
         if (this.onAuthError) {
           this.onAuthError();
@@ -313,7 +313,7 @@ class APIClient {
     const response = await fetch(url, { headers });
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         this.removeToken();
         if (this.onAuthError) {
           this.onAuthError();

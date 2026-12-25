@@ -208,6 +208,10 @@ export const studentColumns: ColumnDef<IgazolasTableRow>[] = [
                         bgColor = "period-approved";
                         glowColor = "period-glow-green";
                         tooltipText += "\nJóváhagyva";
+                      } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                        bgColor = "period-revision";
+                        glowColor = "period-glow-orange";
+                        tooltipText += "\nHiánypótlásra vár";
                       } else if (allapot === 'Elutasítva') {
                         bgColor = "period-rejected";
                         glowColor = "period-glow-red";
@@ -264,7 +268,7 @@ export const studentColumns: ColumnDef<IgazolasTableRow>[] = [
                   tooltipText = `Diák korrekció - Osztályfőnök elutasította\n${getPeriodSchedule(h)}`
                 } else {
                   bgColor = "period-correction"
-                  glowColor = "period-glow-yellow"
+                  glowColor = "period-glow-purple"
                   tooltipText = `Diák korrekció - Osztályfőnöki jóváhagyásra vár\n${getPeriodSchedule(h)}`
                 }
               } else if (isFTVHour) {
@@ -292,6 +296,10 @@ export const studentColumns: ColumnDef<IgazolasTableRow>[] = [
                   bgColor = "period-approved"
                   glowColor = "period-glow-green"
                   tooltipText = `Jóváhagyva\n${getPeriodSchedule(h)}`
+                } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                  bgColor = "period-revision"
+                  glowColor = "period-glow-orange"
+                  tooltipText = `Hiánypótlásra vár\n${getPeriodSchedule(h)}`
                 } else if (allapot === 'Elutasítva') {
                   bgColor = "period-rejected"
                   glowColor = "period-glow-red"

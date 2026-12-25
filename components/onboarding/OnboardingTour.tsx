@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { X } from 'lucide-react';
@@ -30,6 +30,8 @@ export function OnboardingTour({ tourId, steps, ready = true }: OnboardingTourPr
   const [stepIndex, setStepIndex] = useState(-1);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [mounted, setMounted] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
 
   const alreadyDone = !!config.onboarding?.completedTours?.[tourId];
 
@@ -40,8 +42,11 @@ export function OnboardingTour({ tourId, steps, ready = true }: OnboardingTourPr
   // Auto-start the tour once ready, config has loaded, and it hasn't been seen yet.
   useEffect(() => {
     if (!ready || loading || alreadyDone || stepIndex !== -1) return;
-    const timer = setTimeout(() => setStepIndex(0), 500);
-    return () => clearTimeout(timer);
+    // Wait until other dialogs (passkey setup, change notes) are closed.
+    const timer = setInterval(() => {
+      if (!document.querySelector('[role="dialog"], [role="alertdialog"]')) setStepIndex(0);
+    }, 500);
+    return () => clearInterval(timer);
   }, [ready, loading, alreadyDone, stepIndex]);
 
   const finish = useCallback((completed: boolean) => {
@@ -53,6 +58,39 @@ export function OnboardingTour({ tourId, steps, ready = true }: OnboardingTourPr
       });
     }
   }, [tourId, updateConfig]);
+
+  const isVisible = stepIndex >= 0 && !!rect;
+
+  // Move focus into the tour on every step, so it can be used from the keyboard.
+  useEffect(() => {
+    if (isVisible) nextButtonRef.current?.focus({ preventScroll: true });
+  }, [isVisible, stepIndex]);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === 'ArrowRight') {
+        setStepIndex((i) => Math.min(i + 1, steps.length - 1));
+      } else if (event.key === 'ArrowLeft') {
+        setStepIndex((i) => Math.max(i - 1, 0));
+      } else if (event.key === 'Tab') {
+        const buttons = cardRef.current?.querySelectorAll('button');
+        if (!buttons?.length) return;
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        const inside = cardRef.current?.contains(document.activeElement);
+        if (event.shiftKey ? document.activeElement === first || !inside : document.activeElement === last || !inside) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isVisible, steps.length, finish]);
 
   // Locate the target element and measure it whenever the step changes.
   useEffect(() => {
@@ -174,6 +212,7 @@ export function OnboardingTour({ tourId, steps, ready = true }: OnboardingTourPr
 
       {/* Tooltip card */}
       <div
+        ref={cardRef}
         className="absolute bg-popover text-popover-foreground border rounded-lg shadow-xl p-4 pointer-events-auto"
         style={{ top: tooltipStyle.top, left: tooltipStyle.left, width: tooltipStyle.width }}
       >
@@ -204,7 +243,7 @@ export function OnboardingTour({ tourId, steps, ready = true }: OnboardingTourPr
                 Vissza
               </Button>
             )}
-            <Button type="button" size="sm" onClick={() => (isLast ? finish(true) : setStepIndex((i) => i + 1))}>
+            <Button ref={nextButtonRef} type="button" size="sm" onClick={() => (isLast ? finish(true) : setStepIndex((i) => i + 1))}>
               {isLast ? 'Befejezés' : 'Tovább'}
             </Button>
           </div>

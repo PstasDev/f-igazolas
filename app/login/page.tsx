@@ -67,8 +67,9 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, isLoading, router])
 
-  // Show loading while checking auth status or during login
-  if (isLoading || !shouldRender) {
+  // Show loading while restoring the session or redirecting. The form stays mounted
+  // during a login attempt, so a failed one doesn't wipe what the user typed.
+  if (!shouldRender || isAuthenticated) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <Spinner className="w-8 h-8" />

@@ -10,9 +10,9 @@ const SUBJECT = "Az Igazoláskezelő bevezetésének megfontolása";
 
 const INITIAL_LETTER = `Szép napot!
 
-Hallottam az Igazoláskezelőről —  egy barátomtól, akinek az osztályában már használják —, és szeretném megkérdezni, megfontolná-e, hogy utánanézzen, bevezethető-e a mi osztályunkban is.
+Egy barátomtól, akinek az osztályában már használják, hallottam az Igazoláskezelőről, és szeretném megkérdezni, megfontolná-e, hogy utánanézzen, bevezethető-e a mi osztályunkban is.
 
-A rendszerben a diákok digitálisan beküldhetik és nyomon követhetik a tanórai mulasztások igazolásait, az osztályfőnökök pedig egy helyen áttekinthetik és elbírálhatják a hozzájuk tartozó osztály igazolásait. Dokumentumokat is lehet csatolni, a BKK/MÁV hivatalos közlekedési adatai  pedig szintén segíthetik az ügyintézést.
+A rendszerben a diákok digitálisan beküldhetik és nyomon követhetik a tanórai mulasztások igazolásait, az osztályfőnökök pedig egy helyen áttekinthetik és elbírálhatják a hozzájuk tartozó osztály igazolásait. Dokumentumokat is lehet csatolni, a BKK/MÁV hivatalos közlekedési adatai pedig szintén segíthetik az ügyintézést.
 
 Részletes bemutató: https://igazolas.szlg.info/bemutato
 Osztályfőnöki útmutató: https://igazolas.szlg.info/utmutato/osztalyfonoki

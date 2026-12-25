@@ -118,9 +118,11 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
   });
 
   // Filter based on status and attendance requirements
-  const igazolasok = useMemo(() => {
+  const { igazolasok, hiddenCount } = useMemo(() => {
     // Teachers must never see withdrawn (undoed) records, in any list or table.
     let filtered = allIgazolasok.filter(i => !i.undoed);
+    const visibleCount = filtered.length;
+    let hiddenCount = 0;
     
     // Filter out igazolások that fall entirely on non-attendance days
     if (schedule) {
@@ -139,6 +141,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
         
         return false; // All days are non-attendance days, filter it out
       });
+      hiddenCount = visibleCount - filtered.length;
     }
 
     // Also filter out igazolások that don't overlap with any school period (0–8)
@@ -160,7 +163,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       filtered = filtered.filter(i => i.allapot === 'Elutasítva');
     }
     
-    return filtered;
+    return { igazolasok: filtered, hiddenCount };
   }, [allIgazolasok, filter, schedule]);
 
   // Local state for optimistic updates
@@ -422,8 +425,6 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
     }
   };
 
-  const showScheduleNotice = !!schedule;
-
   // Map data to table format
   const tableData = localIgazolasok.map(mapIgazolasToTableData);
 
@@ -568,7 +569,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
           />
         )}
       </div>
-      {showScheduleNotice && <HiddenScheduleDaysNotice />}
+      <HiddenScheduleDaysNotice count={hiddenCount} />
     </div>
     {filter === 'all' && (
       <OnboardingTour

@@ -1611,6 +1611,10 @@ export function MulasztasokView() {
                                                 bgColor = "period-approved";
                                                 glowColor = "period-glow-green";
                                                 tooltipText += "\nJóváhagyva";
+                                              } else if (row.allapot === 'Hiánypótlásra visszaküldve') {
+                                                bgColor = "period-revision";
+                                                glowColor = "period-glow-orange";
+                                                tooltipText += "\nHiánypótlásra vár";
                                               } else if (row.allapot === 'Elutasítva') {
                                                 bgColor = "period-rejected";
                                                 glowColor = "period-glow-red";
@@ -1894,6 +1898,8 @@ export function MulasztasokView() {
                                   return <Badge variant="approved">Elfogadva</Badge>;
                                 } else if (allapot === 'Elutasítva') {
                                   return <Badge variant="rejected">Elutasítva</Badge>;
+                                } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                                  return <Badge variant="revision">Hiánypótlásra visszaküldve</Badge>;
                                 }
                                 return <Badge variant="secondary">Ismeretlen</Badge>;
                               };
@@ -2267,6 +2273,9 @@ function getHoursDisplay(row: IgazolasTableRow) {
   } else if (row.allapot === 'Elfogadva') {
     bgColor = "period-approved";
     glowColor = "period-glow-green";
+  } else if (row.allapot === 'Hiánypótlásra visszaküldve') {
+    bgColor = "period-revision";
+    glowColor = "period-glow-orange";
   } else if (row.allapot === 'Elutasítva') {
     bgColor = "period-rejected";
     glowColor = "period-glow-red";

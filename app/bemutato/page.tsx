@@ -4,12 +4,17 @@ import {
   ArrowDown,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
   GraduationCap,
+  ListChecks,
   Mail,
+  RotateCcw,
   Search,
   ShieldCheck,
   Upload,
@@ -23,7 +28,7 @@ const pageUrl = "https://igazolas.szlg.info/bemutato";
 export const metadata: Metadata = {
   title: "Az Igazoláskezelőről - Szent László Gimnázium",
   description:
-    "Ismerd meg a Szent László Gimnázium Igazoláskezelő rendszerét: hogyan küldenek be és bírálnak el a diákok mulasztásainak igazolásait..",
+    "Ismerd meg a Szent László Gimnázium Igazoláskezelő rendszerét: hogyan küldenek be és bírálnak el a diákok mulasztásainak igazolásait.",
   alternates: {
     canonical: pageUrl,
   },
@@ -35,6 +40,7 @@ export const metadata: Metadata = {
       "Közérthető bemutató diákoknak, osztályfőnököknek és mindenkinek, aki szeretné megismerni az Igazoláskezelőt.",
     siteName: "Szent László Gimnázium Igazoláskezelő",
     locale: "hu_HU",
+    images: ["https://igazolas.szlg.info/icons/igazolas-512.png"],
   },
 };
 
@@ -44,7 +50,36 @@ const pageSections = [
   { href: "#osztalyfonokoknek", label: "Osztályfőnököknek" },
   { href: "#kiegeszito-funkciok", label: "Kiegészítő funkciók" },
   { href: "#utmutatok", label: "Útmutatók" },
+  { href: "#gyik", label: "Gyakori kérdések" },
   { href: "#bevezetes", label: "Bevezetés" },
+  { href: "#mintalevel", label: "Mintalevél" },
+];
+
+const faqItems = [
+  {
+    question: "Kell külön fiókot létrehoznom?",
+    answer: "Nem. Az SZLG+ iskolai fiókoddal egy gombnyomással beléphetsz. Jelszót vagy jelkulcsot is beállíthatsz, ha azt kényelmesebbnek találod.",
+  },
+  {
+    question: "Mi történik, ha hiányos igazolást küldök be?",
+    answer: "Az osztályfőnök hiánypótlásra visszaküldheti, és megírja, mire van szükség. Erről e-mailt kapsz, javíthatod az igazolást, majd újra beküldheted.",
+  },
+  {
+    question: "Módosíthatom, amit már beküldtem?",
+    answer: "Igen, amíg az igazolás függőben van vagy hiánypótlásra vár. Visszavonni egészen az elfogadásig lehet.",
+  },
+  {
+    question: "Az eKrétába is bekerül az igazolás?",
+    answer: "Nem automatikusan. Az Igazoláskezelő a beküldést és az elbírálást segíti, az eKrétában továbbra is az osztályfőnök rögzíti az igazolást. A diákok az eKrétából exportált mulasztásaikat összevethetik a beküldött igazolásaikkal.",
+  },
+  {
+    question: "Telefonon is használható?",
+    answer: "Igen, a felület mobilra is elkészült, külön alkalmazást nem kell telepíteni.",
+  },
+  {
+    question: "Ki látja a feltöltött dokumentumokat?",
+    answer: "A beküldő diák, az osztályfőnöke és a rendszer adminisztrátorai.",
+  },
 ];
 
 type FeatureTone = "blue" | "violet" | "amber";
@@ -151,7 +186,7 @@ export default function BemutatoPage() {
               </Button>
             </div>
             <p className="mt-5 text-sm text-muted-foreground">
-              A belépéshez az iskolai fiók szükséges. Ha az osztályodban még nem használjátok, az alábbi bemutató segít tájékozódni a lehetőségekről.
+              A belépéshez az iskolai (SZLG+) fiók szükséges. Ha az osztályodban még nem használjátok, az alábbi bemutató segít tájékozódni a lehetőségekről.
             </p>
           </div>
 
@@ -178,7 +213,7 @@ export default function BemutatoPage() {
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">2</span>
                   <div>
                     <p className="font-medium">Az osztályfőnök elbírálja</p>
-                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">A saját osztályához tartozó igazolásokat áttekintheti, elfogadhatja vagy elutasíthatja.</p>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">A saját osztályához tartozó igazolásokat áttekintheti, elfogadhatja, elutasíthatja vagy hiánypótlásra visszaküldheti.</p>
                   </div>
                 </li>
                 <li className="flex gap-4">
@@ -244,7 +279,16 @@ export default function BemutatoPage() {
               A szükséges dokumentum vagy igazolás képe közvetlenül feltölthető az űrlaphoz.
             </FeatureCard>
             <FeatureCard icon={CheckCircle2} title="Döntés és megjegyzés" tone="blue">
-              A diák nyomon követheti, hogy az igazolás függőben van, elfogadták vagy elutasították, és láthatja az osztályfőnök megjegyzését.
+              A diák nyomon követheti, hogy az igazolás függőben van, elfogadták, elutasították vagy hiánypótlást kértek, és láthatja az osztályfőnök megjegyzését.
+            </FeatureCard>
+            <FeatureCard icon={RotateCcw} title="Hiánypótlás" tone="violet">
+              Ha valami kimaradt, a visszaküldött igazolás javítható és újra beküldhető, nem kell elölről kezdeni.
+            </FeatureCard>
+            <FeatureCard icon={FileSpreadsheet} title="Mulasztások az eKrétából" tone="amber">
+              Az eKrétából exportált mulasztások feltöltése után látszik, melyikhez nincs még igazolás, és az űrlap ezekből előre kitölthető.
+            </FeatureCard>
+            <FeatureCard icon={CalendarDays} title="Naptár" tone="violet">
+              Az igazolások a tanév rendjével együtt, havi nézetben is áttekinthetők.
             </FeatureCard>
           </div>
         </section>
@@ -259,6 +303,12 @@ export default function BemutatoPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FeatureCard icon={ClipboardCheck} title="Elbírálás" tone="violet">
               Az igazolás elfogadható, elutasítható vagy függőben hagyható; a részleteknél megjegyzés is fűzhető hozzá.
+            </FeatureCard>
+            <FeatureCard icon={RotateCcw} title="Hiánypótlás kérése" tone="amber">
+              A javítható igazolás megjegyzéssel visszaküldhető; a diák e-mailben értesül a teendőről.
+            </FeatureCard>
+            <FeatureCard icon={ListChecks} title="Tömeges műveletek" tone="blue">
+              Több igazolás egyszerre is elbírálható, a lista pedig XLSX, CSV vagy TSV formátumban exportálható.
             </FeatureCard>
             <FeatureCard icon={Users} title="Tanulói áttekintés" tone="blue">
               A tanulók igazolási előzményei és az igazolások státuszai osztályonként áttekinthetők.
@@ -332,6 +382,26 @@ export default function BemutatoPage() {
                 <Link href="/utmutato/osztalyfonoki">Osztályfőnöki útmutató megnyitása <ArrowRight aria-hidden="true" /></Link>
               </Button>
             </div>
+          </div>
+        </section>
+
+        <section id="gyik" className="scroll-mt-36">
+          <SectionHeading
+            eyebrow="Gyakori kérdések"
+            title="Rövid válaszok az induláshoz"
+            description="Belépés, javítás, eKréta és adatok: a legfontosabb tudnivalók."
+            tone="violet"
+          />
+          <div className="divide-y rounded-2xl border bg-card shadow-sm">
+            {faqItems.map((item) => (
+              <details key={item.question} className="group px-5 sm:px-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md py-4 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  {item.question}
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <p className="max-w-3xl pb-5 text-sm leading-relaxed text-muted-foreground">{item.answer}</p>
+              </details>
+            ))}
           </div>
         </section>
 

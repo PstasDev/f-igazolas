@@ -103,7 +103,7 @@ export function useFTVSync({
   }, [syncType, classId, syncEnabled]);
 
   // Sync with live data in the background
-  const syncLiveData = useCallback(async () => {
+  const syncLiveData = useCallback(async (background = false) => {
     if (!syncEnabled) return;
     if (isSyncing) {
       // A sync is already running - queue a follow-up run instead of silently
@@ -125,22 +125,24 @@ export function useFTVSync({
     try {
       setIsSyncing(true);
       const liveData = await fetchFunctionRef.current('live', debugPerformance);
+      const latestMetadata = await fetchMetadata();
+      const syncFailed = latestMetadata?.last_sync_status === 'failed';
       
       // Compare with existing data
       setData(prevData => {
         const hasChanges = JSON.stringify(prevData) !== JSON.stringify(liveData);
         
-        if (hasChanges) {
-          toast.success('✓ Adatok frissítve a legfrissebb információkkal');
-        } else {
-          toast.success('✓ Az adatok naprakészek');
+        if (syncFailed) {
+          // The backend answered from its database because FTV itself was unreachable
+          if (!background) toast.warning('Az FTV most nem érhető el, a legutóbb mentett adatokat látod');
+        } else if (hasChanges) {
+          toast.success('Adatok frissítve a legfrissebb információkkal');
+        } else if (!background) {
+          toast.success('Az adatok naprakészek');
         }
         
         return liveData;
       });
-      
-      // Update metadata after sync
-      await fetchMetadata();
       
       return liveData;
     } catch (err) {
@@ -209,7 +211,7 @@ export function useFTVSync({
         if (autoSync) {
           // Small delay to ensure UI updates with cached data first
           setTimeout(() => {
-            syncLiveData();
+            syncLiveData(true);
           }, 100);
         }
       } catch (err) {

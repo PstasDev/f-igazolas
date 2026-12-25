@@ -21,7 +21,7 @@ export const igazolasokTeacherTourSteps: OnboardingTourStep[] = [
   {
     target: '[data-tour="igazolasok-teacher-table"]',
     title: 'Igazolások táblázata',
-    content: 'A táblázatban soronként jóváhagyhatod vagy elutasíthatod a beküldött igazolásokat, és megnézheted a részleteiket.',
+    content: 'A táblázatban soronként jóváhagyhatod, elutasíthatod vagy hiánypótlásra visszaküldheted az igazolásokat. Egy sorra kattintva a részletek nyílnak meg, a jelölőnégyzetekkel pedig egyszerre többet is elbírálhatsz.',
     placement: 'top',
   },
 ];
@@ -42,7 +42,7 @@ export const igazolasokStudentTourSteps: OnboardingTourStep[] = [
   {
     target: '[data-tour="igazolasok-student-table"]',
     title: 'Igazolások táblázata',
-    content: 'Itt követheted nyomon a beküldött igazolásaid állapotát: függőben, elfogadva vagy elutasítva.',
+    content: 'Itt követheted nyomon a beküldött igazolásaid állapotát: függőben, elfogadva, elutasítva vagy hiánypótlásra visszaküldve. Az utóbbit javítsd, majd küldd be újra.',
     placement: 'top',
   },
 ];
@@ -90,13 +90,13 @@ export const newIgazolasTourSteps: OnboardingTourStep[] = [
   {
     target: '[data-tour="new-igazolas-date"]',
     title: 'Dátum megadása',
-    content: 'Add meg, mikor történt a hiányzás. Ha több napot érint, kapcsold be a "Több napos hiányzás" opciót.',
+    content: 'Add meg, mikor történt a hiányzás. Ha több napot érint, válts a "Több nap" lehetőségre.',
     placement: 'bottom',
   },
   {
     target: '[data-tour="new-igazolas-periods"]',
     title: 'Tanórák kiválasztása',
-    content: 'Koppintással vagy húzással jelöld ki, mely tanórákra vonatkozik az igazolás.',
+    content: 'Koppintással vagy húzással jelöld ki, mely tanórákra vonatkozik az igazolás. Néhány óra előre ki van jelölve, ezért ellenőrizd, hogy a sajátjaid szerepelnek-e.',
     placement: 'top',
   },
   {

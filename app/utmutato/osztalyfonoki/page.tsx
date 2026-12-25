@@ -1,6 +1,3 @@
-"use client";
-
-import Head from "next/head";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,52 +16,12 @@ import {
   Search,
   Filter,
   Download,
-  RefreshCw
+  RefreshCw,
+  Calendar
 } from "lucide-react";
 
 export default function OsztalyfonokiUtmutato() {
-  const pageTitle = "Osztályfőnöki útmutató - Szent László Gimnázium";
-  const pageDescription = "Átfogó útmutató osztályfőnökök számára az iskola-szintű igazoláskezelő rendszer használatához.";
-  const pageUrl = "https://igazolas.szlg.info/utmutato/osztalyfonoki";
-  const pageImage = "https://igazolas.szlg.info/og-teacher-guide.png";
-
   return (
-    <>
-      <Head>
-        {/* Primary Meta Tags */}
-        <title>{pageTitle}</title>
-        <meta name="title" content={pageTitle} />
-        <meta name="description" content={pageDescription} />
-        <meta name="keywords" content="osztályfőnök, útmutató, igazolás, Szent László Gimnázium, tanár, elbírálás, hiányzás kezelés" />
-        <meta name="author" content="Szent László Gimnázium" />
-        <meta name="robots" content="index, follow" />
-
-        {/* Open Graph / Facebook */}
-        <meta property="og:type" content="website" />
-        <meta property="og:url" content={pageUrl} />
-        <meta property="og:title" content={pageTitle} />
-        <meta property="og:description" content={pageDescription} />
-        <meta property="og:image" content={pageImage} />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="Osztályfőnöki útmutató - Igazoláskezelő rendszer" />
-        <meta property="og:site_name" content="Szent László Gimnázium Igazoláskezelő" />
-        <meta property="og:locale" content="hu_HU" />
-
-        {/* Twitter */}
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:url" content={pageUrl} />
-        <meta name="twitter:title" content={pageTitle} />
-        <meta name="twitter:description" content={pageDescription} />
-        <meta name="twitter:image" content={pageImage} />
-        <meta name="twitter:image:alt" content="Osztályfőnöki útmutató - Igazoláskezelő rendszer" />
-
-        {/* Additional Meta Tags */}
-        <meta name="theme-color" content="#1a1a1a" />
-        <meta name="format-detection" content="telephone=no" />
-        <link rel="canonical" href={pageUrl} />
-      </Head>
-
       <div className="min-h-screen bg-background">
         {/* Navigation Bar */}
         <div className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -93,7 +50,7 @@ export default function OsztalyfonokiUtmutato() {
               Szent László Gimnázium - Igazoláskezelő Rendszer
             </p>
             <p className="text-sm text-muted-foreground">
-              Utoljára frissítve: 2026. július 1.
+              Utoljára frissítve: 2026. december 25.
             </p>
           </div>
 
@@ -109,6 +66,7 @@ export default function OsztalyfonokiUtmutato() {
                 ["#diakok", "Diákok kezelése"],
                 ["#kereses", "Keresés és szűrés"],
                 ["#orarend", "Órarend és naptár"],
+                ["#igazolastipusok", "Igazolástípusok"],
                 ["#gyakori-problemak", "Gyakori problémák"],
                 ["#segitseg", "Segítség"],
               ].map(([href, label]) => (
@@ -148,6 +106,29 @@ export default function OsztalyfonokiUtmutato() {
                 osztály osztályfőnökeként vagy regisztrálva a rendszerben.
               </p>
               
+              <div className="space-y-3 p-4 bg-muted/50 rounded-lg text-sm">
+                <div>
+                  <p className="font-medium">SZLG+ (ajánlott)</p>
+                  <p className="text-muted-foreground">
+                    A <Kbd>Bejelentkezés SZLG+-szal</Kbd> gombbal a központi iskolai fiókoddal léphetsz be, külön jelszó nélkül.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium">Felhasználónév vagy e-mail-cím és jelszó</p>
+                  <p className="text-muted-foreground">
+                    A felhasználóneved az iskolai e-mail-címed első része: a minta.tanar@szlgbp.hu címnél például{" "}
+                    <Kbd>minta.tanar</Kbd>. Az első jelszavadat a <strong>Még nincs jelszavam</strong> gombbal állíthatod be.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-medium">Jelkulcs</p>
+                  <p className="text-muted-foreground">
+                    Belépés után a Beállítások &gt; Profil oldalon jelkulcsot is létrehozhatsz, így később ujjlenyomattal,
+                    arcfelismeréssel vagy a készüléked PIN-kódjával léphetsz be.
+                  </p>
+                </div>
+              </div>
+
               <Alert>
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Osztályfőnöki jogosultság</AlertTitle>
@@ -173,16 +154,16 @@ export default function OsztalyfonokiUtmutato() {
             
             <div className="space-y-4 ml-10">
               <p className="text-muted-foreground">
-                A bal oldali menüsávban az alábbi funkciók érhetők el:
+                Számítógépen a bal oldali menüsávban, telefonon a képernyő alján az alábbi funkciókat találod:
               </p>
               
               <div className="space-y-3">
                 <div className="flex items-start gap-3 p-3 rounded-lg border">
                   <FileText className="h-5 w-5 text-purple-500 mt-0.5" />
                   <div>
-                    <p className="font-medium">Összes igazolás</p>
+                    <p className="font-medium">Igazolások</p>
                     <p className="text-sm text-muted-foreground">
-                      Teljes áttekintés minden igazolásról
+                      Az osztályod diákjai által beküldött összes igazolás
                     </p>
                   </div>
                 </div>
@@ -190,12 +171,27 @@ export default function OsztalyfonokiUtmutato() {
                 <div className="flex items-start gap-3 p-3 rounded-lg border">
                   <Users className="h-5 w-5 text-blue-500 mt-0.5" />
                   <div>
-                    <p className="font-medium">Diákok kezelése</p>
+                    <p className="font-medium">Diákok</p>
                     <p className="text-sm text-muted-foreground">
                       Osztályod diákjainak listája
                     </p>
                   </div>
                 </div>
+
+                <div className="flex items-start gap-3 p-3 rounded-lg border">
+                  <Calendar className="h-5 w-5 text-green-500 mt-0.5" />
+                  <div>
+                    <p className="font-medium">Naptár</p>
+                    <p className="text-sm text-muted-foreground">
+                      Az osztály igazolásai és a tanév rendje havi nézetben
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-sm text-muted-foreground">
+                  Ezt az útmutatót a fejléc kérdőjel ikonjával, telefonon a „Több” menüből bármikor megnyithatod,
+                  és a bevezető túrákat is ott indíthatod újra.
+                </p>
               </div>
             </div>
           </section>
@@ -224,6 +220,9 @@ export default function OsztalyfonokiUtmutato() {
                       <Button size="icon-sm" variant="outline" className="border-green-300 text-green-600 hover:bg-green-50 dark:border-green-700 dark:text-green-400 dark:hover:bg-green-950/20">
                         <CheckCircle2 className="h-4 w-4" />
                       </Button>
+                      <Button size="icon-sm" variant="outline" className="border-orange-300 text-orange-600 hover:bg-orange-50 dark:border-orange-700 dark:text-orange-400 dark:hover:bg-orange-950/20">
+                        <AlertCircle className="h-4 w-4" />
+                      </Button>
                       <Button size="icon-sm" variant="outline" className="border-red-300 text-red-600 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950/20">
                         <XCircle className="h-4 w-4" />
                       </Button>
@@ -239,14 +238,35 @@ export default function OsztalyfonokiUtmutato() {
                       <span><strong>Zöld gomb:</strong> Igazolás jóváhagyása</span>
                     </li>
                     <li className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-orange-500" />
+                      <span><strong>Narancs gomb:</strong> Visszaküldés hiánypótlásra</span>
+                    </li>
+                    <li className="flex items-center gap-2">
                       <XCircle className="h-4 w-4 text-red-500" />
-                      <span><strong>Piros gomb:</strong> Igazolás elutasítása)</span>
+                      <span><strong>Piros gomb:</strong> Igazolás elutasítása</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <Clock className="h-4 w-4 text-blue-500" />
                       <span><strong>Kék gomb:</strong> Visszahelyezés függőben állapotba</span>
                     </li>
                   </ul>
+                </div>
+
+                <div className="p-4 border rounded-lg space-y-2">
+                  <h4 className="font-medium">Mikor használd a hiánypótlást?</h4>
+                  <p className="text-sm text-muted-foreground">
+                    Ha az igazolás javítható (például hiányzik egy dokumentum vagy pontatlan az időszak), elutasítás helyett
+                    küldd vissza hiánypótlásra, és írd meg röviden, mire van szükség. A diák e-mailt kap, javíthatja
+                    az igazolást, majd újra beküldi: ekkor ismét függőben állapotban látod.
+                  </p>
+                </div>
+
+                <div className="p-4 border rounded-lg space-y-2">
+                  <h4 className="font-medium">Több igazolás egyszerre</h4>
+                  <p className="text-sm text-muted-foreground">
+                    A sorok elején lévő jelölőnégyzetekkel több igazolást is kijelölhetsz, és egyszerre jóváhagyhatod,
+                    elutasíthatod vagy függőben állapotra állíthatod őket. Telefonon a sort balra húzva éred el a gyorsműveleteket.
+                  </p>
                 </div>
 
                 <Alert>
@@ -307,7 +327,7 @@ export default function OsztalyfonokiUtmutato() {
                     <h5 className="font-medium text-sm mb-2">Elbírálási lehetőségek</h5>
                     <ul className="space-y-1 text-sm text-muted-foreground">
                       <li>• Osztályfőnöki megjegyzés hozzáadása</li>
-                      <li>• Jóváhagyás, elutasítás vagy függőben tartás</li>
+                      <li>• Jóváhagyás, elutasítás, hiánypótlás kérése vagy függőben tartás</li>
                       <li>• Rögzítési időpont megtekintése</li>
                     </ul>
                   </div>
@@ -338,7 +358,7 @@ export default function OsztalyfonokiUtmutato() {
             
             <div className="space-y-4 ml-10">
               <p className="text-muted-foreground">
-                A rendszer két típusú hivatalos, automatikusan hitelesített igazolást támogat:
+                A rendszer két külső adatforrásból segíti az elbírálást:
               </p>
 
               <div className="space-y-3">
@@ -354,13 +374,11 @@ export default function OsztalyfonokiUtmutato() {
                       </h4>
                       <p className="text-sm text-purple-800 dark:text-purple-200">
                         A diák közvetlenül a BKK/MÁV rendszerből lekérdezett forgalmi zavart, 
-                        késést vagy járatinformációt csatolt. Ezek az adatok automatikusan 
-                        hitelesítettek és megbízhatóak.
+                        késést vagy járatinformációt csatolt. A részletes nézetben az eredeti adatot látod,
+                        a döntés a tiéd.
                       </p>
                       <div className="text-xs text-purple-700 dark:text-purple-300 space-y-1">
-                        <p>✓ Automatikus időbélyeg és lokáció</p>
                         <p>✓ Hivatalos BKK/MÁV adatforrás</p>
-                        <p>✓ Módosíthatatlan bizonyíték</p>
                       </div>
                       <Badge variant="outline" className="mt-2 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700">
                         ✅ Hivatalos adat
@@ -381,8 +399,7 @@ export default function OsztalyfonokiUtmutato() {
                       </h4>
                       <p className="text-sm text-blue-800 dark:text-blue-200">
                         A médiatanár által jóváhagyott forgatási engedélyek automatikusan 
-                        szinkronizálódnak a rendszerbe. Ezek előre elbírált, elfogadott 
-                        igazolásként jelennek meg.
+                        szinkronizálódnak a rendszerbe, az FTV-ben szereplő állapotukkal együtt.
                       </p>
                       <div className="text-xs text-blue-700 dark:text-blue-300 space-y-1">
                         <p>✓ Médiatanár által előzetesen engedélyezett</p>
@@ -400,8 +417,7 @@ export default function OsztalyfonokiUtmutato() {
                   <AlertCircle className="h-4 w-4" />
                   <AlertTitle>Hivatalos igazolások kezelése</AlertTitle>
                   <AlertDescription>
-                    A hivatalos igazolásokat a rendszer automatikusan validálja. FTV esetén 
-                    a média tanár már engedélyezte a hiányzást, BKK/MÁV esetén pedig hivatalos 
+                    FTV esetén a média tanár már engedélyezte a hiányzást, BKK/MÁV esetén pedig hivatalos 
                     közlekedési adatokról van szó. Mindkettő erős támogató bizonyíték.
                   </AlertDescription>
                 </Alert>
@@ -422,7 +438,7 @@ export default function OsztalyfonokiUtmutato() {
             
             <div className="space-y-4 ml-10">
               <p className="text-muted-foreground">
-                A &quot;Diákok kezelése&quot; menüpontban részletes áttekintést kapsz az osztályod minden 
+                A &quot;Diákok&quot; menüpontban részletes áttekintést kapsz az osztályod minden 
                 diákjáról és az igazolásaikról.
               </p>
 
@@ -465,7 +481,7 @@ export default function OsztalyfonokiUtmutato() {
                   <div className="p-3 border rounded-lg">
                     <div className="flex items-center gap-2 mb-1">
                       <Download className="h-4 w-4 text-blue-500" />
-                      <span className="font-medium text-sm">Export funkcióval</span>
+                      <span className="font-medium text-sm">Exportálás</span>
                     </div>
                     <p className="text-sm text-muted-foreground">
                       Exportálhatod az adatokat Excel formátumban jelentések készítéséhez.
@@ -544,10 +560,11 @@ export default function OsztalyfonokiUtmutato() {
                     <span className="font-medium">Státusz szűrés</span>
                   </div>
                   <p className="text-sm text-muted-foreground mb-2">
-                    A legördülő menükből választva szűkítheted a listát státusz szerint:
+                    A szűrők között a státuszválasztóval szűkítheted a listát:
                   </p>
                   <div className="flex gap-2 flex-wrap">
                     <Badge variant="pending">Függőben</Badge>
+                    <Badge variant="revision">Hiánypótlás</Badge>
                     <Badge variant="approved">Jóváhagyva</Badge>
                     <Badge variant="rejected">Elutasítva</Badge>
                   </div>
@@ -592,7 +609,7 @@ export default function OsztalyfonokiUtmutato() {
                   </h4>
                   <p className="text-sm text-muted-foreground mb-4">
                     Az érintett órákat színes négyzetekkel jelöljük a csengetési rend szerint 
-                    (0-8. óra). Minden órára kattintva részletes információt látsz.
+                    (0-8. óra). Az egérmutatót egy óra fölé víve részletes információt látsz.
                   </p>
                   
                   <div className="p-4 bg-white dark:bg-slate-900 rounded-lg border">
@@ -690,7 +707,7 @@ export default function OsztalyfonokiUtmutato() {
                       </div>
                     </div>
                     <p className="text-xs text-center text-muted-foreground mt-3">
-                      Példa: 6 napos hiányzás (3-8. nap), jóváhagyott státusszal
+                      Példa: jóváhagyott hiányzás, a kijelölt napok zölddel
                     </p>
                   </div>
                 </div>
@@ -713,6 +730,10 @@ export default function OsztalyfonokiUtmutato() {
                     <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/30">
                       <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-bold rounded-lg bg-green-500 text-white shadow-sm">0</span>
                       <span className="text-sm font-medium">Jóváhagyva</span>
+                    </div>
+                    <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/30">
+                      <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-bold rounded-lg bg-orange-500 text-white shadow-sm">0</span>
+                      <span className="text-sm font-medium">Hiánypótlásra visszaküldve</span>
                     </div>
                     <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/30">
                       <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-bold rounded-lg bg-red-500 text-white shadow-sm">0</span>
@@ -789,6 +810,22 @@ export default function OsztalyfonokiUtmutato() {
                       <span>Orvosi igazolás</span>
                     </div>
                     <div className="flex items-center gap-2">
+                      <span className="text-lg">🤢</span>
+                      <span>Rosszullét</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🎓</span>
+                      <span>Verseny</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">🌐</span>
+                      <span>Nyelvvizsga</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">📝</span>
+                      <span>Érettségi</span>
+                    </div>
+                    <div className="flex items-center gap-2">
                       <span className="text-lg">🚇</span>
                       <span>Közlekedés</span>
                     </div>
@@ -814,6 +851,9 @@ export default function OsztalyfonokiUtmutato() {
                     </div>
                   </div>
                 </div>
+                <p className="text-sm text-muted-foreground">
+                  A Beállításokban osztályonként megadhatod, mely igazolástípusokat fogadod el. A diákok csak ezek közül választhatnak.
+                </p>
               </div>
             </div>
           </section>
@@ -856,7 +896,7 @@ export default function OsztalyfonokiUtmutato() {
                 <CheckCircle2 className="h-4 w-4" />
                 <AlertTitle>Rendszeres ellenőrzés</AlertTitle>
                 <AlertDescription>
-                  Naponta többször nézd meg a &quot;Ellenőrzésre vár&quot; menüpontot, hogy ne maradjon 
+                  Használd a &quot;Könnyű feldolgozás&quot; gombot az Igazolások szűrői között, hogy ne maradjon 
                   le feldolgozatlan kérelem.
                 </AlertDescription>
               </Alert>
@@ -883,7 +923,7 @@ export default function OsztalyfonokiUtmutato() {
                 <h4 className="font-medium">Navigáció</h4>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Keresés aktiválása</span>
+                    <span className="text-muted-foreground">Keresés az oldalon (böngésző)</span>
                     <div className="flex gap-1">
                       <Kbd>Ctrl</Kbd>
                       <span>+</span>
@@ -915,7 +955,7 @@ export default function OsztalyfonokiUtmutato() {
                   <li className="flex items-start gap-2">
                     <span className="mt-1">•</span>
                     <span>
-                      Az export gomb Excel fájlt készít a kiválasztott adatokból
+                      Az Export gomb a szűrt listát menti XLSX, CSV vagy TSV formátumban
                     </span>
                   </li>
                 </ul>
@@ -938,6 +978,7 @@ export default function OsztalyfonokiUtmutato() {
                 <ul className="space-y-1 text-sm text-muted-foreground list-disc list-inside">
                   <li>A megfelelő szűrési beállítások vannak-e aktívak?</li>
                   <li>A keresőmezőben nincs-e szűrő kifejezés?</li>
+                  <li>Nem vonta-e vissza a diák, vagy nem szünnapra esik-e? Az ilyen igazolások nem jelennek meg a listában.</li>
                 </ul>
               </div>
 
@@ -994,10 +1035,9 @@ export default function OsztalyfonokiUtmutato() {
           <footer className="text-center text-sm text-muted-foreground py-8">
             <p>Szent László Gimnázium</p>
             <p>Igazoláskezelő Rendszer - Osztályfőnöki útmutató</p>
-            <p className="mt-2">© 2025 - Minden jog fenntartva</p>
+            <p className="mt-2">© {new Date().getFullYear()} - Minden jog fenntartva</p>
           </footer>
         </div>
       </div>
-    </>
   );
 }
