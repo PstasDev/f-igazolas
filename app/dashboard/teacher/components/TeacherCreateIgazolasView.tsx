@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from 'sonner';
+import { reportProblem } from '@/lib/problem';
 import { apiClient } from '@/lib/api';
 import { IconPlus, IconAlertCircle, IconUsers, IconUser } from '@tabler/icons-react';
 
@@ -65,7 +66,7 @@ export function TeacherCreateIgazolasView({ classId }: { classId?: number }) {
           : allTypes);
       } catch (error) {
         console.error('Failed to load data:', error);
-        toast.error('Nem sikerült betölteni az adatokat.');
+        reportProblem('Nem sikerült betölteni az adatokat.', error);
       } finally {
         setLoading(false);
       }
@@ -156,7 +157,7 @@ export function TeacherCreateIgazolasView({ classId }: { classId?: number }) {
       
     } catch (error) {
       console.error('Failed to create igazolás:', error);
-      toast.error('Nem sikerült létrehozni az igazolást. Próbáld újra később.');
+      reportProblem('Nem sikerült létrehozni az igazolást. Próbáld újra később.', error);
     } finally {
       setSubmitting(false);
     }

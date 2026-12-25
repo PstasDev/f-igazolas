@@ -1,5 +1,6 @@
 "use client"
 
+import { reportProblem } from "@/lib/problem"
 import { useState, useEffect } from "react"
 import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -175,7 +176,7 @@ export function TanevRendjeView() {
       await loadSchedule()
     } catch (err) {
       console.error('Failed to save override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to save override')
+      reportProblem('Nem sikerült menteni a kivételt', err)
     }
   }
 
@@ -192,7 +193,7 @@ export function TanevRendjeView() {
       await loadSchedule()
     } catch (err) {
       console.error('Failed to delete override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to delete override')
+      reportProblem('Nem sikerült törölni a kivételt', err)
     }
   }
 
@@ -233,7 +234,7 @@ export function TanevRendjeView() {
       await loadSchedule()
     } catch (err) {
       console.error('Failed to save break:', err)
-      alert(err instanceof Error ? err.message : 'Failed to save break')
+      reportProblem('Nem sikerült menteni a szünetet', err)
     }
   }
 
@@ -246,7 +247,7 @@ export function TanevRendjeView() {
       await loadSchedule()
     } catch (err) {
       console.error('Failed to delete break:', err)
-      alert(err instanceof Error ? err.message : 'Failed to delete break')
+      reportProblem('Nem sikerült törölni a szünetet', err)
     }
   }
 

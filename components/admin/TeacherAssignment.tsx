@@ -131,7 +131,7 @@ export function TeacherAssignment({
 
   const handleMoveOsztalyfonok = async () => {
     if (!selectedTargetClass) {
-      setError("Célként megjelölt osztály szükséges")
+      setError("Válassz célosztályt")
       return
     }
 
@@ -142,7 +142,7 @@ export function TeacherAssignment({
 
       await apiClient.moveOsztalyfonokToClass(selectedTargetClass)
 
-      setSuccess("Osztalyfonok teszt felhasználó sikeresen áthelyezve")
+      setSuccess("A teszt osztályfőnök áthelyezve")
       setSelectedTargetClass(null)
       setMode("manage")
     } catch (err: unknown) {
@@ -169,7 +169,7 @@ export function TeacherAssignment({
       <Dialog open={isOpen} onOpenChange={handleClose}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Tanár kezelés</DialogTitle>
+            <DialogTitle>Osztályfőnökök</DialogTitle>
             <DialogDescription>
               {className && `Osztály: ${className}`}
             </DialogDescription>
@@ -183,7 +183,7 @@ export function TeacherAssignment({
               disabled={loading || fetching}
               size="sm"
             >
-              Kezelés
+              Jelenlegi
             </Button>
             <Button
               variant={mode === "assign" ? "default" : "outline"}
@@ -199,7 +199,7 @@ export function TeacherAssignment({
               disabled={loading}
               size="sm"
             >
-              Osztalyfonok áthelyezés
+              Tesztfiók áthelyezése
             </Button>
           </div>
 
@@ -211,7 +211,7 @@ export function TeacherAssignment({
             </Alert>
           )}
           {success && (
-            <Alert className="border-green-200 bg-green-50 text-green-800">
+            <Alert className="border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300">
               <Check className="h-4 w-4" />
               <AlertDescription>{success}</AlertDescription>
             </Alert>
@@ -231,10 +231,10 @@ export function TeacherAssignment({
                       <CardContent className="pt-6 flex items-center justify-between">
                         <div>
                           <p className="font-medium">{teacher.name}</p>
-                          <p className="text-sm text-gray-600">{teacher.username}</p>
+                          <p className="text-sm text-muted-foreground">{teacher.username}</p>
                           {teacher.is_superuser && (
-                            <span className="inline-block mt-1 px-2 py-1 text-xs bg-purple-100 text-purple-800 rounded">
-                              Szuperfelhasználó
+                            <span className="inline-block mt-1 px-2 py-1 text-xs bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 rounded">
+                              Adminisztrátor
                             </span>
                           )}
                         </div>
@@ -255,7 +255,7 @@ export function TeacherAssignment({
                   ))}
                 </div>
               ) : (
-                <p className="text-center text-gray-600 py-8">Még nincsenek tanárok hozzáadva</p>
+                <p className="text-center text-muted-foreground py-8">Ennek az osztálynak még nincs osztályfőnöke</p>
               )}
             </div>
           )}
@@ -272,12 +272,12 @@ export function TeacherAssignment({
                 showDetails={true}
               />
               {selectedTeacher && (
-                <Card className="bg-blue-50 border-blue-200">
+                <Card className="bg-muted/50">
                   <CardContent className="pt-6">
-                    <p className="text-sm text-gray-700">
+                    <p className="text-sm text-foreground">
                       <span className="font-medium">{selectedTeacher.user.first_name} {selectedTeacher.user.last_name}</span>
-                      {' '}felhasználónévvel hozzáadódik az{' '}
-                      <span className="font-medium">{className}</span> osztályhoz
+                      {' '}lesz a(z){' '}
+                      <span className="font-medium">{className}</span> osztály osztályfőnöke
                     </p>
                   </CardContent>
                 </Card>
@@ -289,7 +289,7 @@ export function TeacherAssignment({
           {mode === "moveosztalyfonok" && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="target-class">Célként megjelölt osztály</Label>
+                <Label htmlFor="target-class">Célosztály</Label>
                 <select
                   id="target-class"
                   value={selectedTargetClass || ""}
@@ -304,8 +304,8 @@ export function TeacherAssignment({
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-gray-600">
-                  Az osztalyfonok teszt felhasználó az alábbi osztályba kerül át
+                <p className="text-xs text-muted-foreground">
+                  Az „osztalyfonok” tesztfelhasználó ebbe az osztályba kerül.
                 </p>
               </div>
             </div>
@@ -336,10 +336,10 @@ export function TeacherAssignment({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Biztosan el szeretnéd távolítani {teacherToRemove?.name}-t az osztályból?
+              Eltávolítod az osztály éléről: {teacherToRemove?.name}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Ez a művelet nem visszavonható.
+              Többé nem látja az osztály igazolásait. Később újra hozzáadhatod.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

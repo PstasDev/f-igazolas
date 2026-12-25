@@ -118,7 +118,6 @@ export function useFTVSync({
     const isRegistered = await checkRegistration();
     if (!isRegistered) {
       console.log('User not registered in FTV - using cached mode only');
-      toast.info('Csak a manuálisan rögzített igazolások láthatók');
       return;
     }
     

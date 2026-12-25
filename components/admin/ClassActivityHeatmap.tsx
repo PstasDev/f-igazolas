@@ -1,15 +1,14 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Button } from "@/components/ui/button"
-import { AlertCircle, Calendar } from "lucide-react"
+import { AlertCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { AdminEmpty, AdminList, AdminSection } from "./admin-ui"
 import { apiClient } from "@/lib/api"
 import { format, subDays } from "date-fns"
-import { hu } from "date-fns/locale"
 
 interface HeatmapData {
   dates: string[]
@@ -25,12 +24,12 @@ interface HeatmapData {
 }
 
 const INTENSITY_COLORS = [
-  'bg-gray-100 dark:bg-gray-800/50 border-gray-300 dark:border-gray-700',
-  'bg-green-100 dark:bg-green-900/30 border-green-300 dark:border-green-800',
-  'bg-green-200 dark:bg-green-800/40 border-green-400 dark:border-green-700',
-  'bg-green-300 dark:bg-green-700/50 border-green-500 dark:border-green-600',
-  'bg-green-400 dark:bg-green-600/60 border-green-600 dark:border-green-500',
-  'bg-green-500 dark:bg-green-500/70 border-green-700 dark:border-green-400',
+  'bg-muted',
+  'bg-green-200 dark:bg-green-950',
+  'bg-green-300 dark:bg-green-900',
+  'bg-green-500 dark:bg-green-700',
+  'bg-green-600 dark:bg-green-600',
+  'bg-green-800 dark:bg-green-400',
 ]
 
 export function ClassActivityHeatmap() {
@@ -39,7 +38,6 @@ export function ClassActivityHeatmap() {
   const [error, setError] = useState<string | null>(null)
   const [metricType, setMetricType] = useState<'submissions' | 'approvals' | 'logins'>('submissions')
   const [dateRange, setDateRange] = useState<number>(30) // days
-  const [hoveredCell, setHoveredCell] = useState<{ classId: number; date: string; value: number } | null>(null)
 
   const loadHeatmap = async () => {
     try {
@@ -53,7 +51,7 @@ export function ClassActivityHeatmap() {
       setData(response)
     } catch (err: unknown) {
       const error = err as { detail?: string; message?: string }
-      setError(error.detail || error.message || "Hiba a heatmap betöltése közben")
+      setError(error.detail || error.message || "Hiba az aktivitás betöltése közben")
     } finally {
       setLoading(false)
     }
@@ -64,7 +62,7 @@ export function ClassActivityHeatmap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [metricType, dateRange])
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="flex justify-center items-center py-12">
         <Spinner className="h-8 w-8" />
@@ -87,114 +85,49 @@ export function ClassActivityHeatmap() {
 
   const metricLabels = {
     submissions: 'Beadások',
-    approvals: 'Elfogadások',
+    approvals: 'Jóváhagyások',
     logins: 'Bejelentkezések',
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Osztály aktivitás heatmap
-            </CardTitle>
-            <CardDescription>
-              GitHub-stílusú vizualizáció az osztályok aktivitásáról
-            </CardDescription>
-          </div>
-          <div className="flex gap-2">
-            <Select value={metricType} onValueChange={(v) => setMetricType(v as 'submissions' | 'approvals' | 'logins')}>
-              <SelectTrigger className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="submissions">Beadások</SelectItem>
-                <SelectItem value="approvals">Elfogadások</SelectItem>
-                <SelectItem value="logins">Bejelentkezések</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={dateRange.toString()} onValueChange={(v) => setDateRange(Number(v))}>
-              <SelectTrigger className="w-32">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7">7 nap</SelectItem>
-                <SelectItem value="14">14 nap</SelectItem>
-                <SelectItem value="30">30 nap</SelectItem>
-                <SelectItem value="60">60 nap</SelectItem>
-                <SelectItem value="90">90 nap</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button onClick={loadHeatmap} variant="outline" size="sm">
-              Frissítés
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {/* Legend */}
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Kevesebb</span>
-            <div className="flex gap-1">
-              {INTENSITY_COLORS.map((color, i) => (
-                <div key={i} className={`w-4 h-4 rounded-sm ${color} border`} />
+    <AdminSection
+      title="Aktivitás naponta"
+      description="Egy négyzet egy nap. Minél erősebb a zöld, annál több történt aznap az osztályban."
+      actions={
+        <>
+          <Select value={metricType} onValueChange={(value) => setMetricType(value as typeof metricType)}>
+            <SelectTrigger className="w-44" aria-label="Mit mutasson"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(metricLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={dateRange.toString()} onValueChange={(value) => setDateRange(Number(value))}>
+            <SelectTrigger className="w-28" aria-label="Időszak"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {[7, 14, 30, 60, 90].map((days) => <SelectItem key={days} value={String(days)}>{days} nap</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </>
+      }
+    >
+      <AdminList>
+        {data.classes.length === 0 && <AdminEmpty title="Nincs adat ebben az időszakban" />}
+        {data.classes.map((item) => (
+          <div key={item.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 py-3">
+            <p className="text-lg font-semibold">{item.name}</p>
+            <div className="flex flex-wrap gap-0.5" role="img" aria-label={`${item.name}: ${metricLabels[metricType].toLowerCase()} naponta`}>
+              {item.data.map((point) => (
+                <span
+                  key={point.date}
+                  title={`${format(new Date(point.date), 'yyyy. MM. dd.')}: ${point.value}`}
+                  className={cn('size-3.5 rounded-sm', INTENSITY_COLORS[point.intensity])}
+                />
               ))}
             </div>
-            <span className="text-muted-foreground">Több</span>
+            <p className="text-sm tabular-nums text-muted-foreground">{item.data.reduce((sum, point) => sum + point.value, 0)}</p>
           </div>
-
-          {/* Heatmap Grid */}
-          <div className="overflow-x-auto">
-            <div className="inline-block min-w-full">
-              {data.classes.map((classData) => (
-                <div key={classData.id} className="mb-6">
-                  <h3 className="text-sm font-medium mb-2">{classData.name}</h3>
-                  <div className="flex gap-1 flex-wrap">
-                    {classData.data.map((point) => (
-                      <div
-                        key={point.date}
-                        className={`w-3 h-3 rounded-sm ${INTENSITY_COLORS[point.intensity]} cursor-pointer transition-transform hover:scale-150 hover:z-10 relative`}
-                        onMouseEnter={() => setHoveredCell({ classId: classData.id, date: point.date, value: point.value })}
-                        onMouseLeave={() => setHoveredCell(null)}
-                        title={`${format(new Date(point.date), 'yyyy. MM. dd.', { locale: hu })}\n${metricLabels[metricType]}: ${point.value}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Tooltip */}
-          {hoveredCell && (
-            <div className="p-3 bg-popover border rounded-lg shadow-lg text-sm">
-              <p className="font-medium">{format(new Date(hoveredCell.date), 'yyyy. MM. dd.', { locale: hu })}</p>
-              <p className="text-muted-foreground">{metricLabels[metricType]}: {hoveredCell.value}</p>
-            </div>
-          )}
-
-          {/* Summary Stats */}
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t">
-            <div>
-              <p className="text-sm text-muted-foreground">Osztályok</p>
-              <p className="text-2xl font-bold">{data.classes.length}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Napok</p>
-              <p className="text-2xl font-bold">{data.dates.length}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Összes aktivitás</p>
-              <p className="text-2xl font-bold">
-                {data.classes.reduce((sum, c) => sum + c.data.reduce((s, d) => s + d.value, 0), 0)}
-              </p>
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+        ))}
+      </AdminList>
+    </AdminSection>
   )
 }

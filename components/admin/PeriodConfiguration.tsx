@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { apiClient } from "@/lib/api"
 import { IconClock, IconCheck, IconX, IconInfoCircle } from "@tabler/icons-react"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 
 interface PeriodConfig {
   enabled_periods: number[]
@@ -52,7 +53,7 @@ export function PeriodConfiguration({ classId, className, onClose }: PeriodConfi
       setAnalysis(analysisData)
     } catch (err) {
       console.error('Failed to load period configuration:', err)
-      toast.error('Nem sikerült betölteni az óra-beállításokat')
+      reportProblem('Nem sikerült betölteni az óra-beállításokat', err)
     } finally {
       setLoading(false)
     }
@@ -88,7 +89,7 @@ export function PeriodConfiguration({ classId, className, onClose }: PeriodConfi
       if (onClose) onClose()
     } catch (err) {
       console.error('Failed to save period configuration:', err)
-      toast.error('Nem sikerült menteni az óra-beállításokat')
+      reportProblem('Nem sikerült menteni az óra-beállításokat', err)
     } finally {
       setSaving(false)
     }

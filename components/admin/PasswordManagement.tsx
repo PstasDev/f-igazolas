@@ -9,16 +9,15 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
 import { AlertCircle, Check, Copy, Eye, EyeOff } from "lucide-react"
 import { apiClient } from "@/lib/api"
-import { AdminUserSelector } from "./AdminUserSelector"
 import type { Profile } from "@/lib/types"
 
 interface PasswordManagementProps {
+  user: Profile
   isOpen: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementProps) {
-  const [selectedUser, setSelectedUser] = useState<Profile | null>(null)
+export function PasswordManagement({ user: selectedUser, isOpen, onOpenChange }: PasswordManagementProps) {
   const [mode, setMode] = useState<"generate" | "reset">("generate")
   const [sendEmail, setSendEmail] = useState(false)
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null)
@@ -50,11 +49,6 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
   }
 
   const handleGenerate = async () => {
-    if (!selectedUser) {
-      setError("Felhasználó szükséges")
-      return
-    }
-
     try {
       setLoading(true)
       setError(null)
@@ -78,11 +72,6 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
   }
 
   const handleReset = async () => {
-    if (!selectedUser) {
-      setError("Felhasználó szükséges")
-      return
-    }
-
     const passwordError = validatePassword(newPassword)
     if (passwordError) {
       setError(passwordError)
@@ -123,7 +112,6 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
 
   const handleClose = () => {
     setMode("generate")
-    setSelectedUser(null)
     setSendEmail(false)
     setGeneratedPassword(null)
     setNewPassword("")
@@ -139,39 +127,30 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Jelszó kezelés</DialogTitle>
+          <DialogTitle>Új jelszó</DialogTitle>
           <DialogDescription>
-            Válassz felhasználót a jelszó módosításához
+            {`${selectedUser.user.last_name || ""} ${selectedUser.user.first_name || ""}`.trim() || selectedUser.user.username} ({selectedUser.user.username})
           </DialogDescription>
         </DialogHeader>
 
-        {/* User Selector */}
         <div className="space-y-4">
-          <AdminUserSelector
-            label="Felhasználó"
-            placeholder="Keress felhasználó neve szerint..."
-            selectedUser={selectedUser}
-            onUserSelect={setSelectedUser}
-            disabled={loading}
-          />
-
           {/* Mode Selector */}
           <div className="flex gap-2">
             <Button
               variant={mode === "generate" ? "default" : "outline"}
               onClick={() => setMode("generate")}
-              disabled={loading || !selectedUser}
+              disabled={loading}
               className="flex-1"
             >
-              Generálás
+              Véletlen jelszó
             </Button>
             <Button
               variant={mode === "reset" ? "default" : "outline"}
               onClick={() => setMode("reset")}
-              disabled={loading || !selectedUser}
+              disabled={loading}
               className="flex-1"
             >
-              Visszaállítás
+              Saját jelszó
             </Button>
           </div>
 
@@ -183,7 +162,7 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
             </Alert>
           )}
           {success && (
-            <Alert className="border-green-200 bg-green-50 text-green-800">
+            <Alert className="border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300">
               <Check className="h-4 w-4" />
               <AlertDescription>{success}</AlertDescription>
             </Alert>
@@ -194,13 +173,13 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
             <div className="space-y-4">
               {generatedPassword && (
                 <div className="space-y-2">
-                  <Label>Generált jelszó (csak ezután látható)</Label>
+                  <Label>Az új jelszó (csak most látható)</Label>
                   <div className="flex gap-2 items-center">
                     <input
                       type="text"
                       value={generatedPassword}
                       readOnly
-                      className="flex-1 px-3 py-2 border rounded-md font-mono text-sm bg-gray-50"
+                      className="flex-1 px-3 py-2 border rounded-md font-mono text-sm bg-muted"
                     />
                     <Button
                       variant="outline"
@@ -210,8 +189,8 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
                       {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     </Button>
                   </div>
-                  <p className="text-xs text-gray-600">
-                    Másolatra lett az a jelszó. A felhasználónak el kell küldenie!
+                  <p className="text-xs text-muted-foreground">
+                    Másold ki, és juttasd el a felhasználónak: később már nem lehet megnézni.
                   </p>
                 </div>
               )}
@@ -231,7 +210,7 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
               </div>
 
               {!generatedPassword && (
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-muted-foreground">
                   {sendEmail
                     ? "Az új jelszó elküldésre kerül a felhasználó e-mail címére."
                     : "Az új jelszó megjelenik lent, és csak egyszer lesz látható."}
@@ -262,13 +241,13 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
                     disabled={loading}
                   >
                     {showPassword ? (
-                      <EyeOff className="h-4 w-4 text-gray-500" />
+                      <EyeOff className="h-4 w-4 text-muted-foreground" />
                     ) : (
-                      <Eye className="h-4 w-4 text-gray-500" />
+                      <Eye className="h-4 w-4 text-muted-foreground" />
                     )}
                   </button>
                 </div>
-                <p className="text-xs text-gray-600">
+                <p className="text-xs text-muted-foreground">
                   Nagybetű, kisbetű, szám és speciális karakter szükséges
                 </p>
               </div>
@@ -311,7 +290,7 @@ export function PasswordManagement({ isOpen, onOpenChange }: PasswordManagementP
             disabled={loading}
           >
             {loading && <Spinner className="mr-2 h-4 w-4" />}
-            {mode === "generate" ? "Generálás" : "Visszaállítás"}
+            {mode === "generate" ? "Jelszó generálása" : "Jelszó mentése"}
           </Button>
         </DialogFooter>
       </DialogContent>

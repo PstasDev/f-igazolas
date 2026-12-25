@@ -103,6 +103,7 @@ import { GoogleDriveIcon } from "./columns"
 import { apiClient } from "@/lib/api"
 import { PeriodSquaresMini } from "@/components/PeriodSquaresMini"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 import { getPeriodSchedule } from "@/lib/periods"
 import * as XLSX from 'xlsx'
 import { useFrontendConfig } from "@/app/context/FrontendConfigContext"
@@ -541,13 +542,12 @@ export function DataTable<TData, TValue>({
       
       await apiClient.quickActionIgazolas(parseInt(selectedRow.id), { action: 'Elfogadva' })
       
-      toast.success('Igazolás jóváhagyva')
       setIsSheetOpen(false)
       
       // No need to refetch - optimistic update already applied
     } catch (error) {
       console.error('Failed to approve igazolás:', error)
-      toast.error('Hiba történt az igazolás jóváhagyásakor')
+      reportProblem('Hiba történt az igazolás jóváhagyásakor', error)
       
       // Revert optimistic update on error
       setIsSheetOpen(false)
@@ -585,13 +585,12 @@ export function DataTable<TData, TValue>({
       
       await apiClient.quickActionIgazolas(parseInt(selectedRow.id), { action: 'Elutasítva' })
       
-      toast.success('Igazolás elutasítva')
       setIsSheetOpen(false)
       
       // No need to refetch - optimistic update already applied
     } catch (error) {
       console.error('Failed to reject igazolás:', error)
-      toast.error('Hiba történt az igazolás elutasításakor')
+      reportProblem('Hiba történt az igazolás elutasításakor', error)
       
       // Revert optimistic update on error
       setIsSheetOpen(false)
@@ -626,7 +625,7 @@ export function DataTable<TData, TValue>({
       setIsSheetOpen(false)
     } catch (error) {
       console.error('Failed to request hiánypótlás:', error)
-      toast.error('Hiba történt a hiánypótlás küldésekor')
+      reportProblem('Hiba történt a hiánypótlás küldésekor', error)
       setIsSheetOpen(false)
       onDataChange?.()
     } finally {
@@ -645,13 +644,12 @@ export function DataTable<TData, TValue>({
       onOptimisticUpdate?.(selectedRow.id, 'Függőben');
       
       await apiClient.quickActionIgazolas(parseInt(selectedRow.id), { action: 'Függőben' })
-      toast.success('Igazolás státusza visszaállítva függőben állapotra')
       setIsSheetOpen(false)
       
       // No need to refetch - optimistic update already applied
     } catch (error) {
       console.error('Failed to reset to pending:', error)
-      toast.error('Hiba történt a státusz módosításakor')
+      reportProblem('Hiba történt a státusz módosításakor', error)
       
       // Revert optimistic update on error
       setIsSheetOpen(false)
@@ -681,7 +679,7 @@ export function DataTable<TData, TValue>({
       // No need to refetch - optimistic updates already applied
     } catch (error) {
       console.error('Failed to bulk approve:', error)
-      toast.error('Hiba történt a tömeges jóváhagyás során')
+      reportProblem('Hiba történt a tömeges jóváhagyás során', error)
       
       // Revert on error by refetching
       setRowSelection({})
@@ -711,7 +709,7 @@ export function DataTable<TData, TValue>({
       // No need to refetch - optimistic updates already applied
     } catch (error) {
       console.error('Failed to bulk reject:', error)
-      toast.error('Hiba történt a tömeges elutasítás során')
+      reportProblem('Hiba történt a tömeges elutasítás során', error)
       
       // Revert on error by refetching
       setRowSelection({})
@@ -741,7 +739,7 @@ export function DataTable<TData, TValue>({
       // No need to refetch - optimistic updates already applied
     } catch (error) {
       console.error('Failed to bulk set pending:', error)
-      toast.error('Hiba történt a tömeges státusz módosítás során')
+      reportProblem('Hiba történt a tömeges státusz módosítás során', error)
       
       // Revert on error by refetching
       setRowSelection({})
@@ -806,7 +804,6 @@ export function DataTable<TData, TValue>({
       document.body.removeChild(link);
     }
     
-    toast.success(`Igazolások exportálva ${format.toUpperCase()} formátumban!`);
   };
 
   const selectedRowsCount = table.getFilteredSelectedRowModel().rows.length
@@ -1054,7 +1051,7 @@ export function DataTable<TData, TValue>({
                         console.log('Smart filter deactivated and saved')
                       } catch (error) {
                         console.error('Failed to update smartFilter config:', error)
-                        toast.error('Nem sikerült menteni a beállítást')
+                        reportProblem('Nem sikerült menteni a beállítást', error)
                       }
                     } else {
                       // Activate - set filters for past (up to today) and persist to backend
@@ -1077,7 +1074,7 @@ export function DataTable<TData, TValue>({
                         console.log('Smart filter activated and saved')
                       } catch (error) {
                         console.error('Failed to update smartFilter config:', error)
-                        toast.error('Nem sikerült menteni a beállítást')
+                        reportProblem('Nem sikerült menteni a beállítást', error)
                       }
                     }
                   }}

@@ -1,93 +1,108 @@
 'use client';
 
-import { useCallback, useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, CalendarRange, ChevronRight, Download, Plus, RefreshCw, Search, Trash2, UserPlus } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Eye, 
-  Plus, 
-  UserPlus, 
-  Search,
-  Download,
-  RefreshCw,
-  Trash2,
-  ChevronDown
-} from 'lucide-react';
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import RubberSegment from '@/components/RubberSegment';
-import { StudentIgazolasokHistory } from './StudentIgazolasokHistory';
-import { apiClient } from '@/lib/api';
-import { DiakjaSignle, DiakjaCreateRequest } from '@/lib/types';
-import { toast } from 'sonner';
-import { Spinner } from '@/components/ui/spinner';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import * as XLSX from 'xlsx';
+import { Spinner } from '@/components/ui/spinner';
+import { apiClient } from '@/lib/api';
+import { reportProblem } from '@/lib/problem';
+import type { DiakjaCreateRequest, DiakjaSignle } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { StudentIgazolasokHistory } from './StudentIgazolasokHistory';
 
 interface StudentStats {
   total: number;
   pending: number;
+  revision: number;
   approved: number;
   rejected: number;
   totalHours: number;
+}
+
+type StatusFilter = 'all' | 'pending' | 'revision' | 'none';
+type SortKey = 'name' | 'pending' | 'revision' | 'approved' | 'rejected' | 'total' | 'last';
+
+const COLUMNS: Array<{ key: SortKey; label: string }> = [
+  { key: 'name', label: 'Diák' },
+  { key: 'pending', label: 'Függőben' },
+  { key: 'revision', label: 'Hiánypótlás' },
+  { key: 'approved', label: 'Jóváhagyva' },
+  { key: 'rejected', label: 'Elutasítva' },
+  { key: 'total', label: 'Összes' },
+  { key: 'last', label: 'Utolsó aktivitás' },
+];
+
+const GRID = 'md:grid md:grid-cols-[minmax(10rem,1fr)_5.5rem_6.5rem_6rem_6rem_4.5rem_9.5rem_1.25rem] md:items-center md:gap-x-3';
+
+const EMPTY_STUDENT: DiakjaCreateRequest = { first_name: '', last_name: '', email: '' };
+
+const normalize = (value: string) =>
+  value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('hu-HU');
+
+const nameOf = (student: DiakjaSignle) =>
+  `${student.last_name || ''} ${student.first_name || ''}`.trim() || student.username;
+
+const activityOf = (student: DiakjaSignle) =>
+  student.last_action
+    ? new Date(student.last_action).toLocaleDateString('hu-HU', { year: 'numeric', month: 'short', day: 'numeric' })
+    : 'Még nem lépett be';
+
+function statsOf(student: DiakjaSignle): StudentStats {
+  const count = (status: string) => student.igazolasok.filter((item) => item.allapot === status).length;
+  // Only absences that count officially (beleszamit) add to the hours
+  const totalHours = student.igazolasok.reduce((sum, item) => item.tipus.beleszamit
+    ? sum + Math.abs(new Date(item.vege).getTime() - new Date(item.eleje).getTime()) / 36e5
+    : sum, 0);
+
+  return {
+    total: student.igazolasok.length,
+    pending: count('Függőben'),
+    revision: count('Hiánypótlásra visszaküldve'),
+    approved: count('Elfogadva'),
+    rejected: count('Elutasítva'),
+    totalHours: Math.round(totalHours),
+  };
 }
 
 export function StudentsManagementView({ classId }: { classId?: number }) {
   const [selectedStudent, setSelectedStudent] = useState<DiakjaSignle | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [students, setStudents] = useState<DiakjaSignle[]>([]);
-  const [filteredStudents, setFilteredStudents] = useState<DiakjaSignle[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'none'>('all');
-  const [dateFrom, setDateFrom] = useState<string>('');
-  const [dateTo, setDateTo] = useState<string>('');
-  
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'name', desc: false });
+
   // New student form state
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isAddingStudents, setIsAddingStudents] = useState(false);
-  const [newStudents, setNewStudents] = useState<DiakjaCreateRequest[]>([
-    { first_name: '', last_name: '', email: '' }
-  ]);
-
-  // Bulk operations - TODO: Implement bulk operations in future
-  // const [selectedStudentIds, setSelectedStudentIds] = useState<Set<number>>(new Set());
+  const [addErrors, setAddErrors] = useState<string[]>([]);
+  const [newStudents, setNewStudents] = useState<DiakjaCreateRequest[]>([EMPTY_STUDENT]);
 
   const fetchStudents = useCallback(async (forceRefresh = false) => {
     try {
       if (forceRefresh) setIsRefreshing(true);
       else setIsLoading(true);
-      const studentsData = await apiClient.getDiakjaim(classId, forceRefresh);
-      setStudents(studentsData);
-      setFilteredStudents(studentsData);
+      setStudents(await apiClient.getDiakjaim(classId, forceRefresh));
     } catch (error) {
       console.error('Failed to fetch students:', error);
-      toast.error('Hiba történt a diákok betöltésekor');
+      reportProblem('Nem sikerült betölteni a diákokat', error);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -98,159 +113,107 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
     void fetchStudents();
   }, [fetchStudents]);
 
-  // Filter students based on search and status
-  useEffect(() => {
-    let filtered = students;
+  const rows = useMemo(() => students.map((student) => ({ student, stats: statsOf(student) })), [students]);
 
-    // Search filter
-    if (searchTerm) {
-      filtered = filtered.filter(student =>
-        `${student.first_name} ${student.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.username.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    }
+  const filters: Array<{ id: StatusFilter; label: string; count: number }> = [
+    { id: 'all', label: 'Mind', count: rows.length },
+    { id: 'pending', label: 'Elbírálásra vár', count: rows.filter((row) => row.stats.pending > 0).length },
+    { id: 'revision', label: 'Hiánypótol', count: rows.filter((row) => row.stats.revision > 0).length },
+    { id: 'none', label: 'Nincs igazolása', count: rows.filter((row) => row.stats.total === 0).length },
+  ];
 
-    // Status filter
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(student => {
-        const pendingCount = student.igazolasok.filter(i => i.allapot === 'Függőben').length;
-        const totalCount = student.igazolasok.length;
+  const visibleRows = useMemo(() => {
+    const query = normalize(searchTerm.trim());
+    const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
+    const to = dateTo ? new Date(`${dateTo}T23:59:59.999`) : null;
 
-        switch (statusFilter) {
-          case 'pending':
-            return pendingCount > 0;
-          case 'active':
-            return totalCount > 0;
-          case 'none':
-            return totalCount === 0;
-          default:
-            return true;
-        }
+    const filtered = rows.filter(({ student, stats }) => {
+      if (query && !normalize(`${nameOf(student)} ${student.username} ${student.email || ''}`).includes(query)) return false;
+      if (statusFilter === 'pending' && !stats.pending) return false;
+      if (statusFilter === 'revision' && !stats.revision) return false;
+      if (statusFilter === 'none' && stats.total) return false;
+      if (!from && !to) return true;
+      return student.igazolasok.some((item) => {
+        const submitted = new Date(item.rogzites_datuma);
+        return (!from || submitted >= from) && (!to || submitted <= to);
       });
-    }
+    });
 
-    // Date range filter - filter students by their igazolások dates
-    if (dateFrom || dateTo) {
-      filtered = filtered.filter(student => {
-        if (student.igazolasok.length === 0) return false;
-        
-        return student.igazolasok.some(igazolas => {
-          const igazolasDate = new Date(igazolas.rogzites_datuma);
-          let isValid = true;
-          
-          if (dateFrom) {
-            const fromDate = new Date(dateFrom);
-            isValid = isValid && igazolasDate >= fromDate;
-          }
-          
-          if (dateTo) {
-            const toDate = new Date(dateTo);
-            toDate.setHours(23, 59, 59, 999); // Include the entire end date
-            isValid = isValid && igazolasDate <= toDate;
-          }
-          
-          return isValid;
-        });
-      });
-    }
+    const direction = sort.desc ? -1 : 1;
+    return filtered.sort((a, b) => {
+      const byName = nameOf(a.student).localeCompare(nameOf(b.student), 'hu');
+      if (sort.key === 'name') return direction * byName;
+      const difference = sort.key === 'last'
+        ? new Date(a.student.last_action || 0).getTime() - new Date(b.student.last_action || 0).getTime()
+        : a.stats[sort.key] - b.stats[sort.key];
+      return direction * difference || byName;
+    });
+  }, [rows, searchTerm, statusFilter, dateFrom, dateTo, sort]);
 
-    setFilteredStudents(filtered);
-  }, [students, searchTerm, statusFilter, dateFrom, dateTo]);
+  const filteredStudents = visibleRows.map((row) => row.student);
+  const pendingTotal = rows.reduce((sum, row) => sum + row.stats.pending, 0);
+  const hasFilters = Boolean(searchTerm || statusFilter !== 'all' || dateFrom || dateTo);
 
-  const calculateStudentStats = (student: DiakjaSignle): StudentStats => {
-    const igazolasok = student.igazolasok;
-    
-    const totalHours = igazolasok.reduce((sum, i) => {
-      // Only count hours from igazolások where beleszamit is true (hivatalos mulasztás)
-      if (i.tipus.beleszamit) {
-        const start = new Date(i.eleje);
-        const end = new Date(i.vege);
-        const hours = Math.abs(end.getTime() - start.getTime()) / 36e5;
-        return sum + hours;
-      }
-      return sum;
-    }, 0);
-
-    return {
-      total: igazolasok.length,
-      pending: igazolasok.filter(i => i.allapot === 'Függőben').length,
-      approved: igazolasok.filter(i => i.allapot === 'Elfogadva').length,
-      rejected: igazolasok.filter(i => i.allapot === 'Elutasítva').length,
-      totalHours: Math.round(totalHours),
-    };
+  const clearFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('all');
+    setDateFrom('');
+    setDateTo('');
   };
 
-  const handleViewStudent = (student: DiakjaSignle) => {
-    setSelectedStudent(student);
-    setIsDetailOpen(true);
-  };
+  const sortBy = (key: SortKey) =>
+    setSort((current) => ({ key, desc: current.key === key ? !current.desc : key !== 'name' }));
 
-  const handleAddStudent = () => {
-    setNewStudents([{ first_name: '', last_name: '', email: '' }]);
+  const openAddDialog = () => {
+    setNewStudents([EMPTY_STUDENT]);
+    setAddErrors([]);
     setIsAddDialogOpen(true);
   };
 
-  const handleStudentInputChange = (index: number, field: keyof DiakjaCreateRequest, value: string) => {
-    const updated = [...newStudents];
-    updated[index] = { ...updated[index], [field]: value };
-    setNewStudents(updated);
-  };
-
-  const handleAddStudentRow = () => {
-    setNewStudents([...newStudents, { first_name: '', last_name: '', email: '' }]);
-  };
-
-  const handleRemoveStudentRow = (index: number) => {
-    if (newStudents.length > 1) {
-      const updated = newStudents.filter((_, i) => i !== index);
-      setNewStudents(updated);
-    }
-  };
+  const updateNewStudent = (index: number, field: keyof DiakjaCreateRequest, value: string) =>
+    setNewStudents((current) => current.map((student, i) => (i === index ? { ...student, [field]: value } : student)));
 
   const handleSubmitNewStudents = async () => {
-    // Validate inputs
-    const validStudents = newStudents.filter(student => 
-      student.first_name.trim() && 
-      student.last_name.trim() && 
-      student.email.trim()
-    );
+    const filled = newStudents
+      .map((student) => ({
+        first_name: student.first_name.trim(),
+        last_name: student.last_name.trim(),
+        email: student.email.trim(),
+      }))
+      .filter((student) => student.first_name || student.last_name || student.email);
 
-    if (validStudents.length === 0) {
-      toast.error('Legalább egy diákot ki kell tölteni!');
+    if (filled.length === 0) {
+      setAddErrors(['Adj meg legalább egy diákot.']);
       return;
     }
-
-    // Validate emails
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const invalidEmails = validStudents.filter(student => !emailRegex.test(student.email));
-    if (invalidEmails.length > 0) {
-      toast.error('Érvénytelen email cím(ek) találhatók!');
+    const problems = filled.flatMap((student) => {
+      const label = `${student.last_name} ${student.first_name}`.trim() || student.email;
+      if (!student.first_name || !student.last_name || !student.email) return [`${label}: hiányzik egy adat.`];
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(student.email)) return [`${label}: hibás e-mail-cím.`];
+      return [];
+    });
+    if (problems.length > 0) {
+      setAddErrors(problems);
       return;
     }
 
     try {
       setIsAddingStudents(true);
-      const response = await apiClient.createDiakjaim(validStudents, classId);
-      
+      setAddErrors([]);
+      const response = await apiClient.createDiakjaim(filled, classId);
       if (response.created_count > 0) {
         toast.success(response.message);
-        setIsAddDialogOpen(false);
-        await fetchStudents(true); // Refresh the list without showing a full-page loader
-      } else {
-        toast.warning('Nem sikerült diákokat létrehozni');
+        await fetchStudents(true);
       }
-
-      if (response.failed_users.length > 0) {
-        console.warn('Failed users:', response.failed_users);
-        // Show detailed error messages
-        response.failed_users.forEach((error, index) => {
-          setTimeout(() => toast.error(`Hiba: ${error}`), index * 1000);
-        });
+      if (response.failed_users.length > 0 || response.created_count === 0) {
+        // Keep the dialog open, so the reasons stay readable
+        setAddErrors(response.failed_users.length > 0 ? response.failed_users : ['Egy diákot sem sikerült létrehozni.']);
+      } else {
+        setIsAddDialogOpen(false);
       }
     } catch (error) {
       console.error('Failed to create students:', error);
-      toast.error('Hiba történt a diákok létrehozásakor');
+      reportProblem('Nem sikerült létrehozni a diákokat', error);
     } finally {
       setIsAddingStudents(false);
     }
@@ -258,7 +221,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
 
   const handleExportData = (format: 'csv' | 'tsv' | 'xlsx') => {
     const data = filteredStudents.map(student => {
-      const stats = calculateStudentStats(student);
+      const stats = statsOf(student);
       return {
         'Vezetéknév': student.last_name,
         'Keresztnév': student.first_name,
@@ -267,6 +230,7 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
         'Összes igazolás': stats.total,
         'Függőben': stats.pending,
         'Jóváhagyva': stats.approved,
+        'Hiánypótlás': stats.revision,
         'Elutasítva': stats.rejected,
         'Hivatalos Mulasztás (óra)': stats.totalHours
       };
@@ -313,445 +277,256 @@ export function StudentsManagementView({ classId }: { classId?: number }) {
       link.click();
       document.body.removeChild(link);
     }
-    
-    toast.success(`Adatok exportálva ${format.toUpperCase()} formátumban!`);
-  };
-
-  const totalStats = {
-    totalStudents: students.length,
-    studentsWithPending: students.filter(s => s.igazolasok.some(i => i.allapot === 'Függőben')).length,
-    totalIgazolasok: students.reduce((sum, s) => sum + s.igazolasok.length, 0),
-    totalPendingIgazolasok: students.reduce((sum, s) => sum + s.igazolasok.filter(i => i.allapot === 'Függőben').length, 0),
   };
 
   if (isLoading) {
     return (
-      <div className="min-w-0 space-y-6" role="status" aria-label="Diákok betöltése" aria-busy="true">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {['students', 'pending-students', 'all-records', 'pending-records'].map((key) => (
-            <Card key={key}>
-              <CardContent className="space-y-2 p-4 sm:pt-6">
-                <Skeleton className="h-7 w-12" />
-                <Skeleton className="h-3 w-24 max-w-full" />
-              </CardContent>
-            </Card>
+      <div className="min-w-0 space-y-4" role="status" aria-label="Diákok betöltése" aria-busy="true">
+        <Skeleton className="h-9 w-64 max-w-full" />
+        <Skeleton className="h-9 w-full" />
+        <div className="divide-y border-y">
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <div key={row} className="py-3"><Skeleton className="h-9 w-full" /></div>
           ))}
         </div>
-        <Card>
-          <CardContent className="space-y-3 p-4 sm:p-6">
-            <Skeleton className="h-9 w-full sm:max-w-sm" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="space-y-2">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-4 w-56 max-w-full" />
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {['row-1', 'row-2', 'row-3', 'row-4'].map((key) => (
-              <Skeleton key={key} className="h-14 w-full" />
-            ))}
-          </CardContent>
-        </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-w-0 space-y-6">
-      {/* Overview Stats */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card>
-          <CardContent className="p-4 sm:pt-6">
-            <div className="text-xl font-bold tabular-nums sm:text-2xl">{totalStats.totalStudents}</div>
-            <p className="text-xs text-muted-foreground">Összes diák</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 sm:pt-6">
-            <div className="text-xl font-bold tabular-nums text-orange-600 sm:text-2xl">{totalStats.studentsWithPending}</div>
-            <p className="text-xs text-muted-foreground">Függőben lévő diák</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 sm:pt-6">
-            <div className="text-xl font-bold tabular-nums sm:text-2xl">{totalStats.totalIgazolasok}</div>
-            <p className="text-xs text-muted-foreground">Összes igazolás</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 sm:pt-6">
-            <div className="text-xl font-bold tabular-nums text-orange-600 sm:text-2xl">{totalStats.totalPendingIgazolasok}</div>
-            <p className="text-xs text-muted-foreground">Függőben lévő igazolás</p>
-          </CardContent>
-        </Card>
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">{students.length} diák</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {pendingTotal > 0 ? `${pendingTotal} igazolás vár elbírálásra.` : 'Nincs elbírálásra váró igazolás.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => void fetchStudents(true)} disabled={isRefreshing} aria-label="Lista frissítése" title="Frissítés">
+            <RefreshCw className={cn('size-4', isRefreshing && 'animate-spin')} />
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" disabled={visibleRows.length === 0}>
+                <Download className="size-4" aria-hidden="true" />
+                Export
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => handleExportData('xlsx')}>Excel (.xlsx)</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => handleExportData('csv')}>CSV</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => handleExportData('tsv')}>TSV</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button onClick={openAddDialog}>
+            <UserPlus className="size-4" aria-hidden="true" />
+            Új diák
+          </Button>
+        </div>
       </div>
 
-      <Tabs defaultValue="list" className="w-full">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="w-full sm:w-fit">
-            <TabsTrigger value="list">Diákok listája</TabsTrigger>
-          </TabsList>
-          
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchStudents(true)}
-              disabled={isLoading || isRefreshing}
-              className="w-full sm:w-auto"
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-1 gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Név, felhasználónév vagy e-mail"
+              aria-label="Diák keresése"
+              className="pl-9"
+            />
+          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant={dateFrom || dateTo ? 'secondary' : 'outline'} aria-label="Szűrés a beküldés ideje szerint">
+                <CalendarRange className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{dateFrom || dateTo ? `${dateFrom || '…'} – ${dateTo || '…'}` : 'Időszak'}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="space-y-3">
+              <p className="text-sm">Aki ebben az időszakban küldött be igazolást</p>
+              <div className="space-y-1.5">
+                <Label htmlFor="students-from">Ettől</Label>
+                <Input id="students-from" type="date" value={dateFrom} max={dateTo || undefined} onChange={(event) => setDateFrom(event.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="students-to">Eddig</Label>
+                <Input id="students-to" type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => setDateTo(event.target.value)} />
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div role="group" aria-label="Szűrés állapot szerint" className="flex flex-wrap gap-1">
+          {filters.map((filter) => (
+            <button
+              key={filter.id}
+              type="button"
+              aria-pressed={statusFilter === filter.id}
+              onClick={() => setStatusFilter(filter.id)}
+              className={cn(
+                'h-9 rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                statusFilter === filter.id ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              )}
             >
-              <RefreshCw className={`h-4 w-4 sm:mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-              Frissítés
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full sm:w-auto"
+              {filter.label} <span className="tabular-nums opacity-70">{filter.count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {visibleRows.length === 0 ? (
+        <div className="border-y py-10">
+          <p className="font-medium">{hasFilters ? 'Egy diák sem felel meg a szűrésnek' : 'Még nincs diák az osztályban'}</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={hasFilters ? clearFilters : openAddDialog}>
+            {hasFilters ? 'Szűrők törlése' : 'Diák hozzáadása'}
+          </Button>
+        </div>
+      ) : (
+        <div className="border-y">
+          <div className={cn('hidden border-b py-1', GRID)} role="group" aria-label="Rendezés">
+            {COLUMNS.map((column) => {
+              const active = sort.key === column.key;
+              const Arrow = sort.desc ? ArrowDown : ArrowUp;
+              return (
+                <button
+                  key={column.key}
+                  type="button"
+                  onClick={() => sortBy(column.key)}
+                  aria-label={`Rendezés: ${column.label}${active ? (sort.desc ? ', most csökkenő' : ', most növekvő') : ''}`}
+                  className={cn(
+                    'flex h-8 items-center gap-1 rounded text-xs hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    active ? 'font-medium text-foreground' : 'text-muted-foreground',
+                    column.key !== 'name' && column.key !== 'last' && 'justify-end',
+                    column.key === 'last' && 'pl-5'
+                  )}
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Export
-                  <ChevronDown className="h-4 w-4 ml-1" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onClick={() => handleExportData('csv')}>
-                  Export CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExportData('tsv')}>
-                  Export TSV
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExportData('xlsx')}>
-                  Export XLSX
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" onClick={handleAddStudent} className="col-span-2 w-full sm:col-span-1 sm:w-auto">
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Diák hozzáadása
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto sm:w-full">
-                <DialogHeader>
-                  <DialogTitle>Új diákok hozzáadása</DialogTitle>
-                  <DialogDescription>
-                    Adja meg az új diákok adatait. Az email címből automatikusan generálódik a felhasználónév.
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <div className="space-y-4">
-                  {newStudents.map((student, index) => (
-                    <div key={index} className="grid grid-cols-1 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:p-4">
-                      <div className="min-w-0">
-                        <Label htmlFor={`lastName-${index}`}>Vezetéknév</Label>
-                        <Input
-                          id={`lastName-${index}`}
-                          value={student.last_name}
-                          onChange={(e) => handleStudentInputChange(index, 'last_name', e.target.value)}
-                          placeholder="Kovács"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <Label htmlFor={`firstName-${index}`}>Keresztnév</Label>
-                        <Input
-                          id={`firstName-${index}`}
-                          value={student.first_name}
-                          onChange={(e) => handleStudentInputChange(index, 'first_name', e.target.value)}
-                          placeholder="János"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <Label htmlFor={`email-${index}`}>Email</Label>
-                        <Input
-                          id={`email-${index}`}
-                          type="email"
-                          value={student.email}
-                          onChange={(e) => handleStudentInputChange(index, 'email', e.target.value)}
-                          placeholder="kovacs.janos@example.com"
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => handleRemoveStudentRow(index)}
-                        disabled={newStudents.length === 1}
-                        aria-label={`Diák sorának eltávolítása: ${index + 1}. sor`}
-                        className="justify-self-end"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                  {column.label}
+                  {active && <Arrow className="size-3" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+          <ul className="divide-y">
+            {visibleRows.map(({ student, stats }) => (
+              <li key={student.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedStudent(student);
+                    setIsDetailOpen(true);
+                  }}
+                  className={cn('group w-full py-3 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:py-2.5', GRID)}
+                >
+                  <span className="block min-w-0">
+                    <span className="block truncate font-medium">{nameOf(student)}</span>
+                    <span className="block truncate text-sm text-muted-foreground">{student.email || student.username}</span>
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap gap-x-3 text-sm md:hidden">
+                    {stats.pending > 0 && <span className="font-medium text-blue-700 dark:text-blue-400">{stats.pending} függőben</span>}
+                    {stats.revision > 0 && <span className="font-medium text-orange-700 dark:text-orange-400">{stats.revision} hiánypótlás</span>}
+                    <span className="text-muted-foreground">{stats.total ? `${stats.total} igazolás összesen` : 'Nincs igazolása'}</span>
+                  </span>
+                  {([
+                    ['pending', 'font-semibold text-blue-700 dark:text-blue-400'],
+                    ['revision', 'font-semibold text-orange-700 dark:text-orange-400'],
+                    ['approved', ''],
+                    ['rejected', ''],
+                    ['total', ''],
+                  ] as const).map(([key, tone]) => (
+                    <span key={key} className={cn('hidden text-right tabular-nums md:block', stats[key] ? tone : 'text-muted-foreground/60')}>
+                      {stats[key]}
+                      <span className="sr-only"> {COLUMNS.find((column) => column.key === key)?.label.toLowerCase()}</span>
+                    </span>
                   ))}
-                  
+                  <span className="hidden truncate pl-5 text-sm text-muted-foreground md:block">{activityOf(student)}</span>
+                  <ChevronRight className="hidden size-4 text-muted-foreground md:block" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {hasFilters && visibleRows.length > 0 && (
+        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+          <span>{visibleRows.length} / {students.length} diák</span>
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={clearFilters}>Szűrők törlése</Button>
+        </div>
+      )}
+
+      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+        <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-3xl overflow-y-auto sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Új diákok</DialogTitle>
+            <DialogDescription>A felhasználónév az e-mail-cím első feléből lesz.</DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSubmitNewStudents();
+            }}
+          >
+            <div className="divide-y border-y">
+              {newStudents.map((student, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`lastName-${index}`}>Vezetéknév</Label>
+                    <Input id={`lastName-${index}`} value={student.last_name} onChange={(event) => updateNewStudent(index, 'last_name', event.target.value)} placeholder="Kovács" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`firstName-${index}`}>Keresztnév</Label>
+                    <Input id={`firstName-${index}`} value={student.first_name} onChange={(event) => updateNewStudent(index, 'first_name', event.target.value)} placeholder="János" />
+                  </div>
+                  <div className="col-span-2 row-start-2 space-y-1.5 sm:col-span-1 sm:row-start-auto">
+                    <Label htmlFor={`email-${index}`}>E-mail-cím</Label>
+                    <Input id={`email-${index}`} type="email" value={student.email} onChange={(event) => updateNewStudent(index, 'email', event.target.value)} placeholder="kovacs.janos@szlgbp.hu" />
+                  </div>
                   <Button
                     type="button"
-                    variant="outline"
-                    onClick={handleAddStudentRow}
-                    className="w-full"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`${index + 1}. sor törlése`}
+                    disabled={newStudents.length === 1}
+                    onClick={() => setNewStudents((current) => current.filter((_, i) => i !== index))}
                   >
-                    <Plus className="h-4 w-4 mr-2" />
-                    További diák hozzáadása
+                    <Trash2 className="size-4" />
                   </Button>
                 </div>
+              ))}
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => setNewStudents((current) => [...current, EMPTY_STUDENT])}>
+              <Plus className="size-4" aria-hidden="true" />
+              Még egy diák
+            </Button>
+            {addErrors.length > 0 && (
+              <ul role="alert" className="space-y-1 rounded-md bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950/60 dark:text-red-100">
+                {addErrors.map((message, index) => <li key={index}>{message}</li>)}
+              </ul>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)} disabled={isAddingStudents}>Mégse</Button>
+              <Button type="submit" disabled={isAddingStudents}>
+                {isAddingStudents && <Spinner className="size-4" />}
+                Létrehozás
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-                <DialogFooter>
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsAddDialogOpen(false)}
-                    className="w-full sm:w-auto"
-                  >
-                    Mégse
-                  </Button>
-                  <Button
-                    onClick={handleSubmitNewStudents}
-                    disabled={isAddingStudents}
-                    className="w-full sm:w-auto"
-                  >
-                    {isAddingStudents && <Spinner className="mr-2 h-4 w-4" />}
-                    Diákok létrehozása
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
-
-        <TabsContent value="list" className="space-y-4">
-          {/* Filters */}
-          <Card>
-            <CardContent className="pt-6">
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-                <div className="min-w-0 flex-1">
-                  <div className="relative">
-                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Keresés név, email vagy felhasználónév alapján..."
-                      aria-label="Keresés név, email vagy felhasználónév alapján"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-8"
-                    />
-                  </div>
-                </div>
-                <div className="w-full min-w-0 sm:w-auto">
-                  <RubberSegment
-                    aria-label="Diákok szűrése igazolás alapján"
-                    value={statusFilter}
-                    onChange={(value) => setStatusFilter(value as typeof statusFilter)}
-                    size="lg"
-                    inset={0}
-                    trackColor="var(--muted)"
-                    thumbColor="var(--background)"
-                    textColor="var(--muted-foreground)"
-                    activeTextColor="var(--foreground)"
-                    className="w-full sm:w-[320px]"
-                    items={[
-                      { value: 'all', label: 'Mind' },
-                      { value: 'pending', label: 'Függő' },
-                      { value: 'active', label: 'Aktív' },
-                      { value: 'none', label: 'Nincs' },
-                    ]}
-                  />
-                </div>
-              </div>
-              
-              {/* Date Range Filter */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="student-date-from" className="text-sm font-medium">Igazolások ettől</Label>
-                  <Input
-                    id="student-date-from"
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-full"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="student-date-to" className="text-sm font-medium">Igazolások eddig</Label>
-                  <Input
-                    id="student-date-to"
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Students Table */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Diákok kezelése</CardTitle>
-              <CardDescription>
-                Összesen: {filteredStudents.length} diák {searchTerm || statusFilter !== 'all' || dateFrom || dateTo ? `(${students.length} diákból szűrve)` : ''}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="min-w-0 p-0 sm:p-6">
-              <div className="hidden w-full overflow-x-auto md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="sticky left-0 z-10 bg-background min-w-[200px]">Név</TableHead>
-                      <TableHead className="hidden lg:table-cell min-w-[180px]">Felhasználónév</TableHead>
-                      <TableHead className="hidden xl:table-cell min-w-[250px]">Email</TableHead>
-                      <TableHead className="text-center min-w-[100px]">Függő</TableHead>
-                      <TableHead className="hidden md:table-cell min-w-[140px]">Utolsó művelet</TableHead>
-                      <TableHead className="sticky right-0 z-10 bg-background text-center min-w-[70px]">
-                        <span className="sr-only">Műveletek</span>
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredStudents.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                          Nincs megjeleníthető diák
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredStudents.map((student) => {
-                        const stats = calculateStudentStats(student);
-                        
-                        return (
-                          <TableRow key={student.id} className="hover:bg-accent/50">
-                            <TableCell className="sticky left-0 z-10 bg-background font-medium select-text">
-                              <div className="flex flex-col">
-                                <span className="whitespace-nowrap">
-                                  {student.last_name} {student.first_name}
-                                </span>
-                                <span className="text-xs text-muted-foreground lg:hidden whitespace-nowrap">
-                                  @{student.username}
-                                </span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="hidden lg:table-cell font-mono text-sm select-text">
-                              <span className="whitespace-nowrap">
-                                {student.username}
-                              </span>
-                            </TableCell>
-                            <TableCell className="hidden xl:table-cell text-sm text-muted-foreground select-text">
-                              <span className="whitespace-nowrap" title={student.email || 'Nincs email'}>
-                                {student.email || 'Nincs email'}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-center select-text">
-                              {stats.pending > 0 ? (
-                                <div className="inline-flex items-center justify-center min-w-[60px] px-3 py-1.5 rounded-md bg-orange-500/10 dark:bg-orange-500/20 border border-orange-500/30">
-                                  <span className="text-lg font-bold text-orange-600 dark:text-orange-500 tabular-nums">
-                                    {stats.pending}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-sm text-muted-foreground tabular-nums">0</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell text-sm text-muted-foreground select-text">
-                              {student.last_action ? (
-                                <div className="flex flex-col whitespace-nowrap">
-                                  <span className="font-medium text-foreground">
-                                    {new Date(student.last_action).toLocaleDateString('hu-HU', {
-                                      month: 'short',
-                                      day: 'numeric',
-                                    })}
-                                  </span>
-                                  <span className="text-xs">
-                                    {new Date(student.last_action).toLocaleTimeString('hu-HU', {
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="italic">Soha nem jelentkezett be</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="sticky right-0 z-10 bg-background">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => handleViewStudent(student)}
-                                className="h-8 w-8 p-0"
-                                title="Diák megtekintése"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-              
-              <div className="space-y-3 px-4 pb-4 md:hidden">
-                {filteredStudents.length === 0 ? (
-                  <div className="py-8 text-center text-sm text-muted-foreground">
-                    Nincs megjeleníthető diák
-                  </div>
-                ) : filteredStudents.map((student) => {
-                  const stats = calculateStudentStats(student);
-                  const displayName = `${student.last_name || ''} ${student.first_name || ''}`.trim() || student.username;
-
-                  return (
-                    <button
-                      key={student.id}
-                      type="button"
-                      onClick={() => handleViewStudent(student)}
-                      aria-label={`Diák megtekintése: ${displayName}`}
-                      className="w-full rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <div className="flex min-w-0 items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{displayName}</p>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {student.email || `@${student.username}`}
-                          </p>
-                        </div>
-                        <Eye className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
-                        <span className={stats.pending > 0 ? 'font-medium text-orange-600 dark:text-orange-400' : 'text-muted-foreground'}>
-                          {stats.pending > 0 ? `${stats.pending} függő igazolás` : 'Nincs függő igazolás'}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {student.last_action
-                            ? `Utolsó aktivitás: ${new Date(student.last_action).toLocaleDateString('hu-HU')}`
-                            : 'Még nem jelentkezett be'}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      {/* Student Detail Sheet */}
       <Sheet open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <SheetContent className="w-full max-w-none overflow-hidden p-0 sm:max-w-2xl">
+        <SheetContent className="w-full max-w-none gap-0 overflow-hidden p-0 sm:max-w-xl">
           {selectedStudent && (
             <div className="flex h-full min-h-0 flex-col">
-              <SheetHeader className="shrink-0 border-b bg-background p-4 pr-12 sm:p-6 sm:pr-14">
-                <SheetTitle>
-                  {`${selectedStudent.last_name || ''} ${selectedStudent.first_name || ''}`.trim() || selectedStudent.username}
-                </SheetTitle>
-                <SheetDescription>
-                  @{selectedStudent.username} • {selectedStudent.email || 'Nincs email'}
+              <SheetHeader className="shrink-0 border-b p-4 pr-12 sm:p-6 sm:pr-14">
+                <SheetTitle className="text-xl">{nameOf(selectedStudent)}</SheetTitle>
+                <SheetDescription className="break-words">
+                  {selectedStudent.username}
+                  {selectedStudent.email && <> · <a href={`mailto:${selectedStudent.email}`} className="underline underline-offset-4 hover:text-foreground">{selectedStudent.email}</a></>}
+                  <span className="block">Utolsó aktivitás: {activityOf(selectedStudent)}</span>
                 </SheetDescription>
               </SheetHeader>
               <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">

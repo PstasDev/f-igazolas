@@ -79,6 +79,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 import { apiClient } from "@/lib/api"
 import { Pencil } from "lucide-react"
 import {
@@ -337,8 +338,7 @@ export function DataTable<TData, TValue>({
 
       return true
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ismeretlen hiba"
-      toast.error(`Módosítás sikertelen: ${message}`)
+      reportProblem('A módosítás nem sikerült', err)
       return false
     } finally {
       setEditSubmitting(false)
@@ -387,8 +387,7 @@ export function DataTable<TData, TValue>({
       if (options?.closeAfter) setIsOpen(false)
       if (onDataChange) await onDataChange()
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ismeretlen hiba"
-      toast.error(`Beküldés sikertelen: ${message}`)
+      reportProblem('A beküldés nem sikerült', err)
     } finally {
       setResubmitSubmitting(false)
     }
@@ -425,8 +424,7 @@ export function DataTable<TData, TValue>({
       setIsOpen(false)
       if (onDataChange) await onDataChange()
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ismeretlen hiba"
-      toast.error(`Visszavonás sikertelen: ${message}`)
+      reportProblem('A visszavonás nem sikerült', err)
     } finally {
       setUndoSubmitting(false)
     }

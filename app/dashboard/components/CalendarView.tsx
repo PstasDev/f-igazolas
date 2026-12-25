@@ -1,5 +1,6 @@
 "use client"
 
+import { reportProblem } from "@/lib/problem"
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -339,7 +340,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
       await loadData()
     } catch (err) {
       console.error('Failed to save override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to save override')
+      reportProblem('Nem sikerült menteni a kivételt', err)
     }
   }
 
@@ -432,7 +433,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
       await loadData()
     } catch (err) {
       console.error('Failed to delete override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to delete override')
+      reportProblem('Nem sikerült törölni a kivételt', err)
     }
   }
 

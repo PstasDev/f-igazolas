@@ -230,6 +230,11 @@ class APIClient {
           throw error;
         }
 
+        // Any write can change what the lists show, so never serve them from before it
+        if (method !== 'GET') {
+          this.cache.clear();
+        }
+
         // Handle empty responses (204 No Content)
         if (response.status === 204) {
           return {} as T;

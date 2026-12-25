@@ -1,15 +1,14 @@
 'use client';
 
+import { AdminSection } from './admin-ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Download, RefreshCw } from 'lucide-react';
+import { Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { apiClient } from '@/lib/api';
 import type { IgazolasTipus } from '@/lib/types';
-import { frontendIgazolasTypeCatalog, getIgazolasType } from '@/app/dashboard/types';
+import { frontendIgazolasTypeCatalog } from '@/app/dashboard/types';
 
 const CATEGORY_LABELS: Record<string, string> = {
   egeszsegugy: 'Egészségügyi',
@@ -30,7 +29,7 @@ function normalizeName(value: string): string {
     .toLocaleLowerCase('hu-HU');
 }
 
-export function IgazolasTypeImport() {
+export function IgazolasTypeImport({ onImported }: { onImported?: () => void }) {
   const [backendTypes, setBackendTypes] = useState<IgazolasTipus[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingError, setLoadingError] = useState<string | null>(null);
@@ -69,6 +68,7 @@ export function IgazolasTypeImport() {
       await apiClient.importFrontendIgazolasType(type);
       setImportedKeys((previous) => new Set(previous).add(typeKey));
       await loadTypes();
+      onImported?.();
     } catch (error) {
       setImportError(error instanceof Error ? error.message : `Nem sikerült importálni: ${type.nev}`);
     } finally {
@@ -77,31 +77,14 @@ export function IgazolasTypeImport() {
   };
 
   if (loading && backendTypes.length === 0) {
-    return (
-      <Card>
-        <CardContent className="flex min-h-40 items-center justify-center">
-          <Spinner />
-        </CardContent>
-      </Card>
-    );
+    return <div className="flex min-h-40 items-center justify-center"><Spinner /></div>;
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <CardTitle>Frontend igazolástípusok importálása</CardTitle>
-          <CardDescription>
-            A frontend által ismert, de a backend adatbázisából hiányzó típusokat egyenként adhatod hozzá.
-            Az import nem módosít meglévő típusokat.
-          </CardDescription>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void loadTypes()} disabled={loading}>
-          {loading ? <Spinner className="mr-2 h-4 w-4" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-          Frissítés
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <AdminSection
+      title="Elérhető típusok"
+      description="Az itt még hiányzó típusokat egyenként veheted fel. A meglévőket ez nem módosítja."
+    >
         {loadingError && (
           <Alert variant="destructive">
             <AlertDescription>{loadingError}</AlertDescription>
@@ -112,34 +95,26 @@ export function IgazolasTypeImport() {
             <AlertDescription>{importError}</AlertDescription>
           </Alert>
         )}
-        <p className="text-sm text-muted-foreground">
-          Importált típusok a <strong>Jogok</strong> lapon automatikusan megjelennek a jogosultsági mátrixban.
-          A Médiás Távollét csak F tagozatú osztályokhoz használható.
-        </p>
-        <div className="divide-y rounded-md border">
+        <div className="divide-y border-y">
           {frontendIgazolasTypeCatalog.map((type) => {
             const exists = backendNames.has(normalizeName(type.nev)) || importedKeys.has(type.key);
             const isImporting = importingKey === type.key;
             return (
-              <div key={type.key} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className="text-xl" aria-hidden="true">{getIgazolasType(type.nev).emoji}</span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{type.nev}</p>
-                      <Badge variant="outline">{CATEGORY_LABELS[type.category] || type.category}</Badge>
-                      <Badge variant="secondary">{type.beleszamit ? 'Beleszámít' : 'Nem számít bele'}</Badge>
-                      {type.iskolaerdeku && <Badge variant="secondary">Iskolaérdekű</Badge>}
-                      {type.requires_studios && <Badge variant="secondary">Stúdiós szükséges</Badge>}
-                      {type.available_tagozat && <Badge variant="secondary">{type.available_tagozat} tagozat</Badge>}
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{type.leiras}</p>
-                  </div>
+              <div key={type.key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="font-medium">{type.nev}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {[
+                      CATEGORY_LABELS[type.category] || type.category,
+                      type.beleszamit ? 'beleszámít' : 'nem számít bele',
+                      type.iskolaerdeku && 'iskolaérdekű',
+                      type.requires_studios && 'csak stúdiósoknak',
+                      type.available_tagozat && `csak ${type.available_tagozat} tagozat`,
+                    ].filter(Boolean).join(' · ')}
+                  </p>
                 </div>
                 {exists ? (
-                  <Badge variant="secondary" className="w-fit shrink-0 gap-1">
-                    <Check className="h-3.5 w-3.5" /> Backendben elérhető
-                  </Badge>
+                  <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground"><Check className="size-4" aria-hidden="true" /> Használatban</span>
                 ) : (
                   <Button
                     size="sm"
@@ -148,14 +123,13 @@ export function IgazolasTypeImport() {
                     disabled={Boolean(importingKey)}
                   >
                     {isImporting ? <Spinner className="mr-2 h-4 w-4" /> : <Download className="mr-2 h-4 w-4" />}
-                    Importálás
+                    Felvétel
                   </Button>
                 )}
               </div>
             );
           })}
         </div>
-      </CardContent>
-    </Card>
+    </AdminSection>
   );
 }

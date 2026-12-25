@@ -27,12 +27,13 @@
 ## PDF készítése
 
 1. Nyisd meg az útmutatót böngészőben.
-2. Kattints a „Nyomtatás / PDF” gombra.
+2. Nyomd meg a Ctrl+P (Macen Cmd+P) billentyűt.
 3. Válaszd a „Mentés PDF-ként” opciót.
 
 ## Frissítés
 
 Az útmutatók szerkeszthető fájljai:
+- Közös fejléc, fejezetek és elemek: `components/public/`
 - Bemutató: `app/bemutato/page.tsx`
 - Levélkomponens: `components/landing/TeacherRequestLetter.tsx`
 - Tanulói: `app/utmutato/tanuloi/page.tsx`

@@ -42,3 +42,5 @@ yarn-error.log*
 next-env.d.ts
 
 pending.md
+# Helyi teendők és implementációs tervek
+/.tervek/
