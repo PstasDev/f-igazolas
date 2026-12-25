@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { LogOut, MoreHorizontal, Settings } from "lucide-react"
+import { BookOpen, LogOut, MoreHorizontal, RotateCcw, Settings } from "lucide-react"
 import { useRole } from "@/app/context/RoleContext"
+import { useHelpActions } from "@/components/help-menu"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -23,6 +25,7 @@ interface MobileBottomNavProps {
 
 export function MobileBottomNav({ currentView, onViewChange, onOpenSettings }: MobileBottomNavProps) {
   const { user, logout } = useRole()
+  const { guideHref, restartTours } = useHelpActions()
   const router = useRouter()
   const [moreOpen, setMoreOpen] = useState(false)
   const { primary, overflow } = getDashboardNavigation({
@@ -179,6 +182,24 @@ export function MobileBottomNav({ currentView, onViewChange, onOpenSettings }: M
             >
               <Settings className="h-4 w-4" aria-hidden="true" />
               Beállítások
+            </Button>
+            <Button asChild variant="ghost" className="w-full justify-start">
+              <Link href={guideHref} target="_blank" onClick={() => setMoreOpen(false)}>
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                Útmutató
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setMoreOpen(false)
+                void restartTours()
+              }}
+              className="w-full justify-start"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Bevezető túra újraindítása
             </Button>
             <Button
               type="button"

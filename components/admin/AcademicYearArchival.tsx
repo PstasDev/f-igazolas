@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { AdminEmpty, AdminList, AdminSection } from "./admin-ui"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -34,6 +35,7 @@ import {
 import { apiClient } from "@/lib/api"
 import { IconArchive, IconAlertCircle, IconEye, IconDownload, IconCalendar } from "@tabler/icons-react"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 
 interface ArchivedYear {
   academic_year: string
@@ -87,7 +89,7 @@ export function AcademicYearArchival() {
       setArchivableClasses(data)
     } catch (err) {
       console.error('Failed to load archivable classes:', err)
-      toast.error('Nem sikerült betölteni az osztályokat')
+      reportProblem('Nem sikerült betölteni az osztályokat', err)
     }
   }
 
@@ -98,7 +100,7 @@ export function AcademicYearArchival() {
       setArchivedYears(data)
     } catch (err) {
       console.error('Failed to load archived years:', err)
-      toast.error('Nem sikerült betölteni az archivált éveket')
+      reportProblem('Nem sikerült betölteni az archivált éveket', err)
     } finally {
       setLoading(false)
     }
@@ -126,7 +128,7 @@ export function AcademicYearArchival() {
       loadArchivedYears()
     } catch (err) {
       console.error('Failed to archive class:', err)
-      toast.error('Nem sikerült lezárni a tanévet')
+      reportProblem('Nem sikerült lezárni a tanévet', err)
     } finally {
       setArchiving(false)
     }
@@ -142,7 +144,7 @@ export function AcademicYearArchival() {
       setSelectedYearData(data)
     } catch (err) {
       console.error('Failed to load year data:', err)
-      toast.error('Nem sikerült betölteni az év adatait')
+      reportProblem('Nem sikerült betölteni az év adatait', err)
       setViewDialogOpen(false)
     } finally {
       setLoadingYearData(false)
@@ -164,10 +166,9 @@ export function AcademicYearArchival() {
       a.click()
       URL.revokeObjectURL(url)
       
-      toast.success('Adatok exportálva')
     } catch (err) {
       console.error('Failed to export year data:', err)
-      toast.error('Nem sikerült exportálni az adatokat')
+      reportProblem('Nem sikerült exportálni az adatokat', err)
     }
   }
 
@@ -180,37 +181,19 @@ export function AcademicYearArchival() {
   }
 
   return (
-    <div className="space-y-6">
-      <Alert>
-        <IconArchive className="h-4 w-4" />
-        <AlertDescription>
-          A tanév archiválása lehetővé teszi a múltbeli tanévek adatainak megőrzését és későbbi megtekintését.
-          Az archivált adatok nem módosíthatók és nem törölhetők.
-        </AlertDescription>
-      </Alert>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <IconArchive className="h-5 w-5" />
-              Tanév archiválása
-            </span>
-            <Button onClick={() => { setArchiveDialogOpen(true); loadArchivableClasses() }}>
-              <IconArchive className="h-4 w-4 mr-2" />
-              Tanév lezárása
-            </Button>
-          </CardTitle>
-          <CardDescription>
-            Archivált tanévek listája és kezelése
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div>
+      <AdminSection
+        title="Tanévzárás"
+        description="Lezárja a tanévet, és archiválja az igazolásait. Az archivált adatok később megnézhetők, de nem módosíthatók."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => { setArchiveDialogOpen(true); loadArchivableClasses() }}>
+            <IconArchive className="h-4 w-4" />
+            Tanév lezárása
+          </Button>
+        }
+      >
           {archivedYears.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <IconArchive className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>Még nincsenek archivált tanévek</p>
-            </div>
+            <AdminList><AdminEmpty title="Még nincs archivált tanév" /></AdminList>
           ) : (
             <Table>
               <TableHeader>
@@ -258,8 +241,7 @@ export function AcademicYearArchival() {
               </TableBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
+      </AdminSection>
 
       {/* Archive Dialog */}
       <Dialog open={archiveDialogOpen} onOpenChange={(open) => {
@@ -272,8 +254,8 @@ export function AcademicYearArchival() {
             <DialogDescription>
               Válaszd ki a kimenő osztályt. A tanév lezárásakor az összes diák összes
               igazolása és mulasztása archiválásra kerül — a következő tanévben már
-              semmilyen statisztikában nem látszanak. A kimenő osztály tanülőinak
-              profilāt is archivialjuk. A felhasználói fiókok megmaradnak, a belépés továbbra is működik.
+              semmilyen statisztikában nem látszanak. A kimenő osztály tanulóinak
+              profilját is archiváljuk. A felhasználói fiókok megmaradnak, a belépés továbbra is működik.
             </DialogDescription>
           </DialogHeader>
 

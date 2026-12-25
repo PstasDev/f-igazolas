@@ -17,6 +17,7 @@ import { IgazolasTipus, IgazolasCreateRequest, Profile } from '@/lib/types';
 import { getIgazolasType } from '../../types';
 import { BELL_SCHEDULE, getPeriodSchedule, buildReszletesIdopontok, groupConsecutivePeriods } from '@/lib/periods';
 import { toast } from 'sonner';
+import { reportProblem } from '@/lib/problem';
 import { useRouter } from 'next/navigation';
 import StatusMark from '@/components/StatusMark';
 import { useFrontendConfig } from '@/app/context/FrontendConfigContext';
@@ -112,7 +113,6 @@ export function MultiStepIgazolasForm() {
           setPendingEditTypeName(parsed.type);
         }
         
-        toast.info('Szerkesztő mód bekapcsolva', { duration: 3000 });
         sessionStorage.removeItem('edit_igazolas');
         return; // Skip normal prefill logic
       } catch (err) {
@@ -201,8 +201,6 @@ export function MultiStepIgazolasForm() {
             setCoveredMulasztasok(parsed.covered_mulasztasok);
           }
           
-          const multiDayText = isMultiDay ? ' (több napos)' : '';
-          toast.success(`Űrlap kitöltve a kiválasztott mulasztásokból${multiDayText}`, { duration: 5000 });
         }
         
         // Clear sessionStorage after loading
@@ -268,7 +266,7 @@ export function MultiStepIgazolasForm() {
         }
       } catch (error) {
         console.error('Failed to load igazolás types:', error);
-        toast.error('Hiba történt az igazolás típusok betöltésekor');
+        reportProblem('Hiba történt az igazolás típusok betöltésekor', error);
       } finally {
         setIsLoading(false);
       }
@@ -489,12 +487,7 @@ export function MultiStepIgazolasForm() {
         }
       }
       
-      let errorMessage = 'Hiba történt az igazolás beküldésekor';
-      if (error instanceof Error) {
-        errorMessage = error.message;
-      }
-      
-      toast.error(errorMessage);
+      reportProblem(editMode ? 'Az igazolás módosítása nem sikerült' : 'Az igazolás beküldése nem sikerült', error);
     } finally {
       setIsSubmitting(false);
     }
@@ -612,7 +605,6 @@ export function MultiStepIgazolasForm() {
     });
     
     setShowBKKSelector(false);
-    toast.success('BKK zavar hozzáadva az igazoláshoz');
   };
 
   const removeBKKDisruption = () => {
@@ -628,7 +620,6 @@ export function MultiStepIgazolasForm() {
       megjegyzes_diak: newNote
     });
     
-    toast.success('BKK zavar eltávolítva');
   };
 
   const selectedTipus = formData.tipus ? igazolasTipusok.find(t => t.id === formData.tipus) : null;

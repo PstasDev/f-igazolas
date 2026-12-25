@@ -9,30 +9,42 @@ import { LoginForm } from "@/components/login-form"
 import { useRole } from "@/app/context/RoleContext"
 import { useTheme } from "@/app/context/ThemeContext"
 import { Spinner } from "@/components/ui/spinner"
-import { toast } from "sonner"
+import type { Problem } from "@/lib/problem"
 
 // Load the WebGL effect only on desktop, and keep it in a separate chunk.
 const Heatwave = lazy(() => import("@/components/Heatwave"))
 
 const SPECIAL_MODE_COLORS = ["#164e63", "#0e7490", "#0891b2", "#6366f1", "#a78bfa"]
 
-const SSO_ERROR_MESSAGES: Record<string, string> = {
-  sso_not_configured: 'Az SSO-bejelentkezés még nincs konfigurálva.',
-  sso_unavailable: 'Az SSO-szolgáltatás jelenleg nem érhető el.',
-  sso_invalid_state: 'A bejelentkezési kérés lejárt vagy érvénytelen. Próbáld újra.',
-  sso_cancelled: 'A központi bejelentkezést megszakítottad.',
-  sso_email_not_verified: 'Az SZLG+ fiók e-mail-címe nincs megerősítve.',
-  sso_account_not_linked: 'Ehhez az SZLG+ fiókhoz nem található egyértelmű helyi felhasználó.',
-  sso_account_disabled: 'A helyi felhasználói fiók le van tiltva.',
-  sso_token_rejected: 'Az SZLG+ elutasította az alkalmazás klienshitelesítését. Ellenőrizd az SSO kliens beállításait.',
-  sso_exchange_failed: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
-  sso_failed: 'Az SSO-bejelentkezés sikertelen. Próbáld újra.',
+const RETRY_SSO = 'Próbáld újra. Ha ismét előfordul, lépj be jelszóval, és küldd el nekünk a hibakódot.'
+
+// What happened, and what the user can do about it
+const SSO_PROBLEMS: Record<string, [title: string, advice: string]> = {
+  sso_not_configured: ['Az SZLG+ belépés még nincs beállítva', 'Lépj be a felhasználóneveddel és a jelszavaddal.'],
+  sso_unavailable: ['Az SZLG+ most nem érhető el', 'Próbáld újra pár perc múlva, vagy lépj be jelszóval.'],
+  sso_invalid_state: ['Lejárt a bejelentkezési kérés', 'Kezdd újra a belépést az SZLG+ gombbal, és fejezd be tíz percen belül, ugyanebben a böngészőben.'],
+  sso_cancelled: ['Az SZLG+ belépés megszakadt', 'Kezdd újra, vagy lépj be jelszóval.'],
+  sso_email_not_verified: ['Az SZLG+ fiókod e-mail-címe nincs megerősítve', 'Erősítsd meg a címedet az SZLG+ fiókodban, majd próbáld újra. Addig jelszóval is beléphetsz.'],
+  sso_account_not_linked: ['Nem találtunk az SZLG+ fiókodhoz tartozó felhasználót', 'Lépj be jelszóval, vagy küldd el nekünk a hibakódot, és összekapcsoljuk a fiókodat.'],
+  sso_account_disabled: ['A fiókod le van tiltva', 'Küldd el nekünk a hibakódot, és utánanézünk.'],
+  sso_token_rejected: ['Az SZLG+ nem fogadta el az Igazoláskezelő kérését', 'Ezt nekünk kell megjavítani. Küldd el a hibakódot, és addig lépj be jelszóval.'],
+  sso_exchange_failed: ['Nem fejeződött be a bejelentkezés', RETRY_SSO],
+  sso_failed: ['Nem sikerült az SZLG+ belépés', RETRY_SSO],
+}
+
+function ssoProblem(errorCode: string, reference: string | null): Problem {
+  const key = errorCode in SSO_PROBLEMS ? errorCode : 'sso_failed'
+  const [title, advice] = SSO_PROBLEMS[key]
+  // The reference is also in the server log, so support can find this exact attempt
+  const safeReference = reference && /^[0-9A-F]{8}$/.test(reference) ? `-${reference}` : ''
+  return { title, advice, code: `${key.toUpperCase()}${safeReference}` }
 }
 
 export default function LoginPage() {
   const { isAuthenticated, isLoading } = useRole()
   const { isDark } = useTheme()
   const router = useRouter()
+  const [problem, setProblem] = useState<Problem | null>(null)
   const [shouldRender, setShouldRender] = useState(false)
   const [isSpecialMode, setIsSpecialMode] = useState(false)
   const [isDesktop, setIsDesktop] = useState(false)
@@ -50,8 +62,9 @@ export default function LoginPage() {
     const url = new URL(window.location.href)
     const ssoError = url.searchParams.get('sso_error')
     if (ssoError) {
-      toast.error(SSO_ERROR_MESSAGES[ssoError] || SSO_ERROR_MESSAGES.sso_failed)
+      setProblem(ssoProblem(ssoError, url.searchParams.get('sso_ref')))
       url.searchParams.delete('sso_error')
+      url.searchParams.delete('sso_ref')
       window.history.replaceState(null, '', url.toString())
     }
 
@@ -67,8 +80,9 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, isLoading, router])
 
-  // Show loading while checking auth status or during login
-  if (isLoading || !shouldRender) {
+  // Show loading while restoring the session or redirecting. The form stays mounted
+  // during a login attempt, so a failed one doesn't wipe what the user typed.
+  if (!shouldRender || isAuthenticated) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <Spinner className="w-8 h-8" />
@@ -98,8 +112,8 @@ export default function LoginPage() {
           </Link>
         </div>
         <div className="flex flex-1 items-center justify-center py-2 md:py-4">
-          <div className="w-full max-w-xs">
-            <LoginForm onModeChange={setIsSpecialMode} />
+          <div className="w-full max-w-sm sm:px-4">
+            <LoginForm onModeChange={setIsSpecialMode} problem={problem} onProblemChange={setProblem} />
           </div>
         </div>
         <div className="text-center text-[11px] text-muted-foreground">

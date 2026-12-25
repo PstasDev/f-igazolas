@@ -1,6 +1,7 @@
 "use client"
 
 import { Settings } from "lucide-react"
+import { HelpMenu } from "@/components/help-menu"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -26,6 +27,7 @@ export function SiteHeader({ title = "Igazoláskezelő", onOpenSettings }: SiteH
           {version && <span className="ml-2 hidden text-xs text-muted-foreground sm:inline">| {version}</span>}
         </div>
         <div className="flex items-center">
+          <HelpMenu />
           <Button
             type="button"
             size="icon"

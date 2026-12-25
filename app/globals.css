@@ -15,6 +15,11 @@
 
 :root {
   --hover-brown: #A86E43;
+  /* Public pages: chalkboard green and the coral of the app icon */
+  --board: #17382f;
+  --board-foreground: #f3f7f4;
+  --board-muted: #b9cfc5;
+  --coral: #c93a3a;
   --radius: 0.625rem;
   --heading-font-family: "Playfair Display", Georgia, serif;
   --background: oklch(1 0 0);
@@ -54,6 +59,8 @@
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --hover-brown: #c9a36f;
+  --board: #12302a;
+  --coral: #ff8080;
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
@@ -106,6 +113,7 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--heading-font-family);
+  font-variant-numeric: lining-nums;
   transition: font-family 0.2s ease;
 }
 
@@ -140,6 +148,10 @@ h1, h2, h3, h4, h5, h6 {
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --color-board: var(--board);
+  --color-board-foreground: var(--board-foreground);
+  --color-board-muted: var(--board-muted);
+  --color-coral: var(--coral);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -221,6 +233,10 @@ h1, h2, h3, h4, h5, h6 {
   @apply bg-purple-600 dark:bg-purple-500 hover:bg-purple-700 dark:hover:bg-purple-600 text-white transition-all duration-500 ease-in-out;
 }
 
+.period-revision {
+  @apply bg-orange-500 dark:bg-orange-500 hover:bg-orange-600 dark:hover:bg-orange-600 text-white transition-all duration-500 ease-in-out;
+}
+
 .period-inactive {
   @apply bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 transition-all duration-500 ease-in-out;
 }
@@ -235,6 +251,14 @@ h1, h2, h3, h4, h5, h6 {
 
 .period-glow-blue {
   @apply shadow-lg shadow-blue-400/50 dark:shadow-blue-300/40;
+}
+
+.period-glow-orange {
+  @apply shadow-lg shadow-orange-500/50 dark:shadow-orange-400/40;
+}
+
+.period-glow-purple {
+  @apply shadow-lg shadow-purple-500/50 dark:shadow-purple-400/40;
 }
 
 .period-glow-yellow {
@@ -298,4 +322,47 @@ h1, h2, h3, h4, h5, h6 {
   bottom: 0;
   width: 1px;
   background: linear-gradient(to right, transparent, hsl(var(--border) / 0.2), transparent);
+}
+
+/* Toasts: a flat colour per outcome */
+.app-toast[data-sonner-toast][data-styled="true"] {
+  --toast-bg: oklch(0.27 0 0);
+  --toast-fg: oklch(0.985 0 0);
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  padding: 0.875rem 2.5rem 0.875rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  font-family: var(--font-noto-sans), sans-serif;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+.app-toast[data-sonner-toast][data-type="success"] { --toast-bg: oklch(0.43 0.11 152); }
+.app-toast[data-sonner-toast][data-type="error"] { --toast-bg: oklch(0.47 0.18 27); }
+.app-toast[data-sonner-toast][data-type="warning"] { --toast-bg: oklch(0.84 0.15 85); --toast-fg: oklch(0.22 0.03 85); }
+.app-toast[data-sonner-toast][data-type="info"] { --toast-bg: oklch(0.45 0.14 255); }
+.app-toast [data-icon] { margin: 0; width: 1.25rem; height: 1.25rem; }
+.app-toast[data-sonner-toast][data-styled="true"] [data-content] { flex: 1 1 85%; min-width: 0; }
+.app-toast [data-title] { font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
+.app-toast[data-sonner-toast][data-styled="true"] [data-description] { margin-top: 0.125rem; color: inherit; font-size: 0.8125rem; line-height: 1.2rem; opacity: 0.92; }
+.app-toast[data-sonner-toast][data-styled="true"] [data-close-button] {
+  inset: 0.5rem 0.5rem auto auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  transform: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.app-toast[data-sonner-toast][data-styled="true"] [data-close-button]:hover { background: rgb(0 0 0 / 0.18); }
+.app-toast[data-sonner-toast][data-styled="true"] [data-button] {
+  height: 2rem;
+  margin: 0 0 0 1.875rem;
+  padding: 0 0.75rem;
+  background: var(--toast-fg);
+  color: var(--toast-bg);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }

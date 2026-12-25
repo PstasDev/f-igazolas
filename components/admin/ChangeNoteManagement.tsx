@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { AdminEmpty, AdminList, AdminSection } from "./admin-ui"
+import { toast } from "sonner"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Label } from "@/components/ui/label"
@@ -214,7 +215,7 @@ export function ChangeNoteManagement() {
       await loadData()
     } catch (err) {
       console.error("Failed to delete change note:", err)
-      alert(err instanceof Error ? err.message : "Hiba a törlés közben")
+      toast.error(err instanceof Error ? err.message : "Hiba a törlés közben")
     }
   }
 
@@ -227,22 +228,17 @@ export function ChangeNoteManagement() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <CardTitle>Változás bejegyzések</CardTitle>
-            <CardDescription>
-              Teljes képernyős, bezárható felugró ablakban megjelenő közlemények kezelése (Markdown formázással, képekkel)
-            </CardDescription>
-          </div>
-          <Button onClick={openCreateDialog} className="gap-2 flex-shrink-0">
-            <IconPlus className="h-4 w-4" />
-            Új bejegyzés
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
+    <AdminSection
+      title="Közlemények"
+      description="Bejelentkezéskor felugró üzenetek diákoknak vagy tanároknak. Markdown formázást és képeket is tartalmazhatnak."
+      actions={
+        <Button size="sm" onClick={openCreateDialog}>
+          <IconPlus className="h-4 w-4" />
+          Új közlemény
+        </Button>
+      }
+    >
+      <div>
         {error && (
           <Alert variant="destructive" className="mb-4">
             <IconAlertCircle className="h-4 w-4" />
@@ -250,9 +246,9 @@ export function ChangeNoteManagement() {
           </Alert>
         )}
 
-        <div className="space-y-2">
+        <AdminList>
           {notes.map((note) => (
-            <div key={note.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg gap-3">
+            <div key={note.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3">
               <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium break-words">{note.title}</p>
@@ -271,22 +267,20 @@ export function ChangeNoteManagement() {
                 </p>
               </div>
               <div className="flex gap-1 flex-shrink-0">
-                <Button size="sm" variant="ghost" onClick={() => openEditDialog(note)}>
+                <Button size="sm" variant="ghost" aria-label="Közlemény szerkesztése" onClick={() => openEditDialog(note)}>
                   <IconEdit className="h-4 w-4" />
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => confirmDelete(note)}>
+                <Button size="sm" variant="ghost" aria-label="Közlemény törlése" onClick={() => confirmDelete(note)}>
                   <IconTrash className="h-4 w-4" />
                 </Button>
               </div>
             </div>
           ))}
           {notes.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-8">
-              Még nincsenek változás bejegyzések létrehozva.
-            </p>
+            <AdminEmpty title="Még nincs közlemény" hint="Írj egyet, ha új funkcióról vagy leállásról szeretnél szólni." />
           )}
-        </div>
-      </CardContent>
+        </AdminList>
+      </div>
 
       {/* Create / Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -450,6 +444,6 @@ export function ChangeNoteManagement() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </AdminSection>
   )
 }

@@ -1,16 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { AlertCircle, TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { AlertCircle } from "lucide-react"
+import { AdminEmpty, AdminList, AdminSection } from "./admin-ui"
 import { apiClient } from "@/lib/api"
 import { format, subDays } from "date-fns"
-import { hu } from "date-fns/locale"
 
 interface ApprovalRatesData {
   overall_rate: number
@@ -49,6 +46,7 @@ export function ApprovalRatesAnalytics() {
   const [data, setData] = useState<ApprovalRatesData | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [group, setGroup] = useState<'class' | 'teacher' | 'type'>('class')
   const [dateRange, setDateRange] = useState<number>(30)
 
   const loadApprovalRates = async () => {
@@ -74,7 +72,7 @@ export function ApprovalRatesAnalytics() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateRange])
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="flex justify-center items-center py-12">
         <Spinner className="h-8 w-8" />
@@ -95,176 +93,57 @@ export function ApprovalRatesAnalytics() {
     return null
   }
 
-  const getRateColor = (rate: number) => {
-    if (rate >= 80) return 'text-green-500 dark:text-green-400'
-    if (rate >= 60) return 'text-yellow-500 dark:text-yellow-400'
-    return 'text-red-500 dark:text-red-400'
+  const groups = {
+    teacher: data.by_teacher.map((item) => ({ ...item, id: item.teacher_id, name: item.teacher_name })),
+    type: data.by_type.map((item) => ({ ...item, id: item.type_id, name: item.type_name })),
+    class: data.by_class.map((item) => ({ ...item, id: item.class_id, name: item.class_name })),
   }
-
-  const getRateIcon = (rate: number) => {
-    if (rate >= 80) return <TrendingUp className="h-4 w-4 text-green-500 dark:text-green-400" />
-    if (rate >= 60) return <Minus className="h-4 w-4 text-yellow-500 dark:text-yellow-400" />
-    return <TrendingDown className="h-4 w-4 text-red-500 dark:text-red-400" />
-  }
+  const rows = [...groups[group]].sort((a, b) => b.total - a.total)
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Elfogadási ráta elemzés</CardTitle>
-              <CardDescription>
-                Igazolások elfogadási arányai különböző szempontok szerint
-              </CardDescription>
-            </div>
-            <div className="flex gap-2">
-              <Select value={dateRange.toString()} onValueChange={(v) => setDateRange(Number(v))}>
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="7">7 nap</SelectItem>
-                  <SelectItem value="14">14 nap</SelectItem>
-                  <SelectItem value="30">30 nap</SelectItem>
-                  <SelectItem value="60">60 nap</SelectItem>
-                  <SelectItem value="90">90 nap</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button onClick={loadApprovalRates} variant="outline" size="sm">
-                Frissítés
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {/* Overall Rate */}
-          <div className="mb-6 p-6 border rounded-lg bg-accent/50">
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground mb-2">Általános elfogadási ráta</p>
-              <div className="flex items-center justify-center gap-2">
-                {getRateIcon(data.overall_rate)}
-                <p className={`text-5xl font-bold ${getRateColor(data.overall_rate)}`}>
-                  {data.overall_rate.toFixed(1)}%
+    <AdminSection
+      title="Jóváhagyási arány"
+      description={`Az elmúlt ${dateRange} napban az igazolások ${Math.round(data.overall_rate)}%-át hagyták jóvá.`}
+      actions={
+        <>
+          <Select value={group} onValueChange={(value) => setGroup(value as typeof group)}>
+            <SelectTrigger className="w-40" aria-label="Bontás"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="class">Osztályonként</SelectItem>
+              <SelectItem value="teacher">Tanáronként</SelectItem>
+              <SelectItem value="type">Típusonként</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={dateRange.toString()} onValueChange={(value) => setDateRange(Number(value))}>
+            <SelectTrigger className="w-28" aria-label="Időszak"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {[7, 14, 30, 60, 90].map((days) => <SelectItem key={days} value={String(days)}>{days} nap</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </>
+      }
+    >
+      <AdminList>
+        {rows.length === 0 && <AdminEmpty title="Nincs adat ebben az időszakban" />}
+        {rows.map((row) => {
+          const open = Math.max(0, row.total - row.approved - row.rejected)
+          return (
+            <div key={row.id} className="grid items-center gap-x-6 gap-y-2 py-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+              <p className="truncate font-medium">{row.name}</p>
+              <div>
+                <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                  <span className="bg-green-600" style={{ flexGrow: row.approved }} />
+                  <span className="bg-red-600" style={{ flexGrow: row.rejected }} />
+                  <span style={{ flexGrow: open }} />
+                </div>
+                <p className="mt-1.5 text-sm tabular-nums text-muted-foreground">
+                  {row.approved} jóváhagyva · {row.rejected} elutasítva · {open} nyitott
                 </p>
               </div>
-              <p className="text-sm text-muted-foreground mt-2">
-                Az elmúlt {dateRange} napból
-              </p>
             </div>
-          </div>
-
-          {/* Tabs for different views */}
-          <Tabs defaultValue="teacher" className="space-y-4">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="teacher">Tanárok szerint</TabsTrigger>
-              <TabsTrigger value="type">Típus szerint</TabsTrigger>
-              <TabsTrigger value="class">Osztályok szerint</TabsTrigger>
-            </TabsList>
-
-            {/* By Teacher */}
-            <TabsContent value="teacher" className="space-y-2">
-              {data.by_teacher.map((teacher) => (
-                <div key={teacher.teacher_id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent/50 dark:hover:bg-accent/30 transition">
-                  <div className="flex-1">
-                    <p className="font-medium">{teacher.teacher_name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {teacher.total} igazolás • {teacher.approved} elfogadva • {teacher.rejected} elutasítva
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {getRateIcon(teacher.approval_rate)}
-                    <span className={`text-2xl font-bold ${getRateColor(teacher.approval_rate)}`}>
-                      {teacher.approval_rate.toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-              ))}
-              {data.by_teacher.length === 0 && (
-                <p className="text-center text-muted-foreground py-8">Nincs adat</p>
-              )}
-            </TabsContent>
-
-            {/* By Type */}
-            <TabsContent value="type" className="space-y-2">
-              {data.by_type.map((type) => (
-                <div key={type.type_id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent/50 dark:hover:bg-accent/30 transition">
-                  <div className="flex-1">
-                    <p className="font-medium">{type.type_name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {type.total} beadás • {type.approved} elfogadva • {type.rejected} elutasítva
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {getRateIcon(type.approval_rate)}
-                    <span className={`text-2xl font-bold ${getRateColor(type.approval_rate)}`}>
-                      {type.approval_rate.toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-              ))}
-              {data.by_type.length === 0 && (
-                <p className="text-center text-muted-foreground py-8">Nincs adat</p>
-              )}
-            </TabsContent>
-
-            {/* By Class */}
-            <TabsContent value="class" className="space-y-2">
-              {data.by_class.map((cls) => (
-                <div key={cls.class_id} className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent/50 dark:hover:bg-accent/30 transition">
-                  <div className="flex-1">
-                    <p className="font-medium">{cls.class_name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {cls.total} igazolás • {cls.approved} elfogadva • {cls.rejected} elutasítva
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {getRateIcon(cls.approval_rate)}
-                    <span className={`text-2xl font-bold ${getRateColor(cls.approval_rate)}`}>
-                      {cls.approval_rate.toFixed(1)}%
-                    </span>
-                  </div>
-                </div>
-              ))}
-              {data.by_class.length === 0 && (
-                <p className="text-center text-muted-foreground py-8">Nincs adat</p>
-              )}
-            </TabsContent>
-          </Tabs>
-
-          {/* Trend Chart (simplified) */}
-          {data.trend.length > 0 && (
-            <div className="mt-6 pt-6 border-t">
-              <h3 className="text-sm font-medium mb-4">Trend az idő során</h3>
-              <div className="space-y-1">
-                {data.trend.slice(-10).map((point) => (
-                  <div key={point.date} className="flex items-center gap-2 text-sm">
-                    <span className="text-muted-foreground w-24">
-                      {format(new Date(point.date), 'MM. dd.', { locale: hu })}
-                    </span>
-                    <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                      <div
-                        className={`h-2 rounded-full ${
-                          point.approval_rate >= 80 ? 'bg-green-500' :
-                          point.approval_rate >= 60 ? 'bg-yellow-500' :
-                          'bg-red-500'
-                        }`}
-                        style={{ width: `${point.approval_rate}%` }}
-                      />
-                    </div>
-                    <span className={`font-medium w-16 text-right ${getRateColor(point.approval_rate)}`}>
-                      {point.approval_rate.toFixed(1)}%
-                    </span>
-                    <span className="text-muted-foreground w-12 text-right text-xs">
-                      ({point.total})
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          )
+        })}
+      </AdminList>
+    </AdminSection>
   )
 }

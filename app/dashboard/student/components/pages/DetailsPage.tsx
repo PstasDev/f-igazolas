@@ -49,11 +49,9 @@ export function DetailsPage({
       if (urlObj.hostname.includes('drive.google.com') || urlObj.hostname.includes('docs.google.com')) {
         setLinkType('drive');
         setLinkValidated(true);
-        toast.success('Google Drive link felismerve');
       } else {
         setLinkType('other');
         setLinkValidated(true);
-        toast.info('Link érvényes, de nem Google Drive');
       }
     } catch {
       setLinkType(null);

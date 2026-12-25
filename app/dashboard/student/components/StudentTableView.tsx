@@ -112,8 +112,9 @@ export function StudentTableView({ filter = 'all' }: StudentTableViewProps) {
 
   // Filter data based on the filter prop
   // Also filters out igazolások that fall entirely on non-attendance days or outside school hours
-  const igazolasok = useMemo(() => {
+  const { igazolasok, hiddenCount } = useMemo(() => {
     let filtered = allIgazolasok;
+    let hiddenCount = 0;
     
     // Filter out igazolások that fall entirely on non-attendance days
     if (schedule && userProfile?.osztalyom) {
@@ -131,6 +132,7 @@ export function StudentTableView({ filter = 'all' }: StudentTableViewProps) {
         
         return false; // All days are non-attendance days, filter it out
       });
+      hiddenCount = allIgazolasok.length - filtered.length;
     }
 
     // Also filter out igazolások that don't overlap with any school period (0–8)
@@ -148,7 +150,7 @@ export function StudentTableView({ filter = 'all' }: StudentTableViewProps) {
     if (filter === 'approved') filtered = filtered.filter(i => i.allapot === 'Elfogadva');
     if (filter === 'rejected') filtered = filtered.filter(i => i.allapot === 'Elutasítva');
     
-    return filtered;
+    return { igazolasok: filtered, hiddenCount };
   }, [allIgazolasok, filter, schedule, userProfile]);
 
   // Map data to table format
@@ -172,8 +174,6 @@ export function StudentTableView({ filter = 'all' }: StudentTableViewProps) {
       default: return 'Az összes beküldött igazolásod';
     }
   };
-
-  const showScheduleNotice = !!schedule;
 
   return (
     <div className="min-w-0 overflow-hidden">
@@ -257,7 +257,7 @@ export function StudentTableView({ filter = 'all' }: StudentTableViewProps) {
           />
         )}
       </div>
-      {showScheduleNotice && <HiddenScheduleDaysNotice />}
+      <HiddenScheduleDaysNotice count={hiddenCount} />
       {filter === 'all' && (
         <OnboardingTour
           tourId={TOUR_IDS.IGAZOLASOK_STUDENT}

@@ -6,6 +6,9 @@ import { apiClient } from '@/lib/api';
 import type { Profile } from '@/lib/types';
 import { useFrontendConfig } from './FrontendConfigContext';
 import { authenticateWithPasskey } from '@/lib/passkey';
+import { toast } from 'sonner';
+
+const PROFILE_LOAD_ERROR = 'Nem sikerült betölteni a felhasználói profilt.';
 
 export type UserRole = 'student' | 'teacher';
 
@@ -55,13 +58,14 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Function to fetch and set user profile
-  const fetchUserProfile = async () => {
+  // Resolves to false when the profile could not be loaded
+  const fetchUserProfile = async (): Promise<boolean> => {
     try {
       const token = apiClient.getToken();
       if (!token) {
         setUser(null);
         setIsLoading(false);
-        return;
+        return false;
       }
 
       // Fetch all required data in parallel to reduce loading time
@@ -98,10 +102,18 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       };
 
       setUser(userData);
+      return true;
     } catch (error) {
       console.error('Failed to fetch user profile:', error);
-      setUser(null);
-      apiClient.removeToken();
+      const status = (error as { status?: number })?.status;
+      if (status === 401 || status === 404) {
+        setUser(null);
+        apiClient.removeToken();
+      } else {
+        // Network or server hiccup: keep the session, a reload can recover it
+        toast.error('Nem sikerült elérni a szervert. Próbáld meg frissíteni az oldalt.');
+      }
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -122,9 +134,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     try {
       await apiClient.exchangeSSOTicket(ticket);
-      await fetchUserProfile();
-      if (!apiClient.getToken()) {
-        throw new Error('Nem sikerült betölteni a felhasználói profilt.');
+      if (!(await fetchUserProfile())) {
+        throw new Error(PROFILE_LOAD_ERROR);
       }
       await reloadConfig();
     } catch (error) {
@@ -164,7 +175,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       
       // Token is already stored in cookies by apiClient
       // Now fetch the user profile
-      await fetchUserProfile();
+      if (!(await fetchUserProfile())) throw new Error(PROFILE_LOAD_ERROR);
       
       // Reload frontend config after successful login
       await reloadConfig();
@@ -184,7 +195,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
           
           // Token is already stored in cookies by apiClient
           // Now fetch the user profile
-          await fetchUserProfile();
+          if (!(await fetchUserProfile())) throw new Error(PROFILE_LOAD_ERROR);
           
           // Reload frontend config after successful login
           await reloadConfig();
@@ -215,7 +226,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     try {
       await authenticateWithPasskey(username);
-      await fetchUserProfile();
+      if (!(await fetchUserProfile())) throw new Error(PROFILE_LOAD_ERROR);
       await reloadConfig();
     } catch (error) {
       console.error('Passkey login failed:', error);

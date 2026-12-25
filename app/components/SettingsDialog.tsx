@@ -102,6 +102,7 @@ import { apiClient } from "@/lib/api"
 import type { IgazolasTipus, Osztaly } from "@/lib/types"
 import { getIgazolasType } from "@/app/dashboard/types"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 import BKKLogo from "@/components/icons/BKKLogo"
 import { PasskeyAccountSection } from "@/components/PasskeyAccountSection"
 import { ChangePasswordSection } from "@/components/ChangePasswordSection"
@@ -239,7 +240,7 @@ export function SettingsDialog({
       if (user) window.localStorage.setItem(`teacher-selected-class-${user.id}`, String(classId))
     } catch (error) {
       console.error('Failed to load selected class:', error)
-      toast.error('Nem sikerült betölteni az osztály beállításait')
+      reportProblem('Nem sikerült betölteni az osztály beállításait', error)
     } finally {
       setLoading(false)
     }

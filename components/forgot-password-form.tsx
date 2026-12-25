@@ -9,7 +9,6 @@ import {
   FieldGroup,
 } from "@/components/ui/field"
 import { useState } from "react"
-import { toast } from "sonner"
 import { ArrowLeft, Mail, Lock, KeyRound } from "lucide-react"
 import { apiClient } from "@/lib/api"
 import {
@@ -31,6 +30,7 @@ export function ForgotPasswordForm({
   ...props
 }: ForgotPasswordFormProps) {
   const [step, setStep] = useState<ForgotPasswordStep>('email');
+  const [formError, setFormError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [username, setUsername] = useState('');
   const [otpCode, setOtpCode] = useState('');
@@ -40,9 +40,10 @@ export function ForgotPasswordForm({
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     
     if (!username.trim()) {
-      toast.error('Kérlek add meg a felhasználóneved vagy e-mail címed!');
+      setFormError('Kérlek add meg a felhasználóneved vagy e-mail címed!');
       return;
     }
 
@@ -54,7 +55,7 @@ export function ForgotPasswordForm({
     const processedUsername = isEmailFormat ? username.split('@')[0] : username;
     
     if (!processedUsername.trim()) {
-      toast.error('Érvénytelen felhasználónév!');
+      setFormError('Érvénytelen felhasználónév!');
       return;
     }
 
@@ -62,12 +63,11 @@ export function ForgotPasswordForm({
     
     try {
       await apiClient.forgotPassword({ username: processedUsername.trim() });
-      toast.success('OTP kód elküldve az email címére!');
       setStep('otp');
     } catch (error) {
       console.error('Forgot password error:', error);
       const errorMessage = (error as Error & { detail?: string })?.detail || 'Hiba történt. Kérjük próbálja újra.';
-      toast.error(errorMessage);
+      setFormError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -75,9 +75,10 @@ export function ForgotPasswordForm({
 
   const handleOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     
     if (!otpCode.trim() || otpCode.length !== 6) {
-      toast.error('Kérlek add meg a 6 jegyű OTP kódot!');
+      setFormError('Kérlek add meg a 6 jegyű OTP kódot!');
       return;
     }
 
@@ -93,13 +94,12 @@ export function ForgotPasswordForm({
         username: processedUsername.trim(), 
         otp_code: otpCode.trim() 
       });
-      toast.success('OTP kód ellenőrizve!');
       setResetToken(data.reset_token);
       setStep('newPassword');
     } catch (error) {
       console.error('OTP verification error:', error);
       const errorMessage = (error as Error & { detail?: string })?.detail || 'Érvénytelen OTP kód.';
-      toast.error(errorMessage);
+      setFormError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -107,14 +107,15 @@ export function ForgotPasswordForm({
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     
     if (!newPassword.trim() || newPassword.length < 6) {
-      toast.error('A jelszónak legalább 6 karakter hosszúnak kell lennie!');
+      setFormError('A jelszónak legalább 6 karakter hosszúnak kell lennie!');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      toast.error('A jelszavak nem egyeznek!');
+      setFormError('A jelszavak nem egyeznek!');
       return;
     }
 
@@ -131,12 +132,11 @@ export function ForgotPasswordForm({
         reset_token: resetToken,
         new_password: newPassword 
       });
-      toast.success('Jelszó sikeresen megváltoztatva!');
       setStep('success');
     } catch (error) {
       console.error('Password reset error:', error);
       const errorMessage = (error as Error & { detail?: string })?.detail || 'Hiba történt a jelszó megváltoztatása során.';
-      toast.error(errorMessage);
+      setFormError(errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -170,6 +170,12 @@ export function ForgotPasswordForm({
             autoComplete="username"
           />
         </Field>
+
+        {formError && (
+          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950/60 dark:text-red-100">
+            {formError}
+          </p>
+        )}
 
         <Button 
           type="submit"
@@ -235,6 +241,12 @@ export function ForgotPasswordForm({
           </div>
         </Field>
 
+        {formError && (
+          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950/60 dark:text-red-100">
+            {formError}
+          </p>
+        )}
+
         <Button 
           type="submit"
           disabled={isLoading || otpCode.length !== 6}
@@ -254,7 +266,7 @@ export function ForgotPasswordForm({
         <Button 
           type="button"
           variant="ghost"
-          onClick={() => setStep('email')}
+          onClick={() => { setFormError(null); setStep('email'); }}
           className="w-full"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -304,6 +316,12 @@ export function ForgotPasswordForm({
             autoComplete="new-password"
           />
         </Field>
+
+        {formError && (
+          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950/60 dark:text-red-100">
+            {formError}
+          </p>
+        )}
 
         <Button 
           type="submit"

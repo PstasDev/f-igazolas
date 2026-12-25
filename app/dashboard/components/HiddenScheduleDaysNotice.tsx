@@ -12,8 +12,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-export function HiddenScheduleDaysNotice() {
+export function HiddenScheduleDaysNotice({ count }: { count: number }) {
   const [isOpen, setIsOpen] = useState(false);
+
+  if (count === 0) return null;
 
   return (
     <>
@@ -24,7 +26,7 @@ export function HiddenScheduleDaysNotice() {
           onClick={() => setIsOpen(true)}
           className="rounded-sm text-xs text-red-500/70 underline decoration-red-400/30 underline-offset-4 transition-colors hover:text-red-600 hover:decoration-red-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 focus-visible:ring-offset-2 dark:text-red-400/70 dark:hover:text-red-300"
         >
-          Szünnapokra vonatkozó igazolások elrejtve
+          {count} igazolás nem látszik, mert szünnapra esik
         </button>
       </div>
 

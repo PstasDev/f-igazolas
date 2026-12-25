@@ -15,7 +15,7 @@ import { getIgazolasType } from '@/app/dashboard/types';
 import { mapApiResponseToPeriods } from '@/lib/periods';
 import { useLongPress } from '@/hooks/use-long-press';
 import { QuickActionButtons } from './QuickActionButtons';
-import { toast } from 'sonner';
+import { reportProblem } from '@/lib/problem';
 import { Spinner } from '@/components/ui/spinner';
 import {
   Dialog,
@@ -228,7 +228,7 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
       setIgazolasok(filtered);
     } catch (error) {
       console.error('Failed to fetch igazolások:', error);
-      toast.error('Hiba történt az igazolások betöltésekor');
+      reportProblem('Hiba történt az igazolások betöltésekor', error);
     } finally {
       setIsLoading(false);
     }
@@ -247,7 +247,6 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
     try {
       setIsUpdating(true);
       await apiClient.quickActionIgazolas(id, { action: 'Elfogadva' });
-      toast.success('Igazolás jóváhagyva');
       await fetchIgazolasok();
       if (selectedIgazolas && selectedIgazolas.id === id) {
         const updated = await apiClient.getIgazolas(id);
@@ -255,7 +254,7 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
       }
     } catch (error) {
       console.error('Failed to approve igazolás:', error);
-      toast.error('Hiba történt az igazolás jóváhagyásakor');
+      reportProblem('Hiba történt az igazolás jóváhagyásakor', error);
     } finally {
       setIsUpdating(false);
     }
@@ -265,7 +264,6 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
     try {
       setIsUpdating(true);
       await apiClient.quickActionIgazolas(id, { action: 'Elutasítva' });
-      toast.success('Igazolás elutasítva');
       await fetchIgazolasok();
       if (selectedIgazolas && selectedIgazolas.id === id) {
         const updated = await apiClient.getIgazolas(id);
@@ -273,7 +271,7 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
       }
     } catch (error) {
       console.error('Failed to reject igazolás:', error);
-      toast.error('Hiba történt az igazolás elutasításakor');
+      reportProblem('Hiba történt az igazolás elutasításakor', error);
     } finally {
       setIsUpdating(false);
     }
@@ -283,7 +281,6 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
     try {
       setIsUpdating(true);
       await apiClient.quickActionIgazolas(id, { action: 'Függőben' });
-      toast.success('Igazolás státusza visszaállítva függőben állapotra');
       await fetchIgazolasok();
       if (selectedIgazolas && selectedIgazolas.id === id) {
         const updated = await apiClient.getIgazolas(id);
@@ -291,7 +288,7 @@ export function TeacherIgazolasokList({ variant, filter }: TeacherIgazolasokList
       }
     } catch (error) {
       console.error('Failed to set pending:', error);
-      toast.error('Hiba történt a státusz módosításakor');
+      reportProblem('Hiba történt a státusz módosításakor', error);
     } finally {
       setIsUpdating(false);
     }

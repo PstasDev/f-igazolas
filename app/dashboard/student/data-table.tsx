@@ -79,6 +79,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 import { apiClient } from "@/lib/api"
 import { Pencil } from "lucide-react"
 import {
@@ -337,8 +338,7 @@ export function DataTable<TData, TValue>({
 
       return true
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ismeretlen hiba"
-      toast.error(`Módosítás sikertelen: ${message}`)
+      reportProblem('A módosítás nem sikerült', err)
       return false
     } finally {
       setEditSubmitting(false)
@@ -387,8 +387,7 @@ export function DataTable<TData, TValue>({
       if (options?.closeAfter) setIsOpen(false)
       if (onDataChange) await onDataChange()
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ismeretlen hiba"
-      toast.error(`Beküldés sikertelen: ${message}`)
+      reportProblem('A beküldés nem sikerült', err)
     } finally {
       setResubmitSubmitting(false)
     }
@@ -425,8 +424,7 @@ export function DataTable<TData, TValue>({
       setIsOpen(false)
       if (onDataChange) await onDataChange()
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Ismeretlen hiba"
-      toast.error(`Visszavonás sikertelen: ${message}`)
+      reportProblem('A visszavonás nem sikerült', err)
     } finally {
       setUndoSubmitting(false)
     }
@@ -540,6 +538,7 @@ export function DataTable<TData, TValue>({
         if (filterStatus === "pending") return item.allapot === 'Függőben'
         if (filterStatus === "approved") return item.allapot === 'Elfogadva'
         if (filterStatus === "rejected") return item.allapot === 'Elutasítva'
+        if (filterStatus === "revision") return item.allapot === 'Hiánypótlásra visszaküldve'
         return true
       })
     }
@@ -649,6 +648,10 @@ export function DataTable<TData, TValue>({
                 bgColor = "period-approved"
                 glowColor = "period-glow-green"
                 tooltipText = `Jóváhagyva\n${getPeriodSchedule(h)}`
+              } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                bgColor = "period-revision"
+                glowColor = "period-glow-orange"
+                tooltipText = `Hiánypótlásra vár\n${getPeriodSchedule(h)}`
               } else {
                 bgColor = "period-rejected"
                 glowColor = "period-glow-red"
@@ -868,6 +871,7 @@ export function DataTable<TData, TValue>({
                         items={[
                           { value: 'all', label: <span aria-label="Minden státusz" title="Minden státusz">Mind</span> },
                           { value: 'pending', label: <span aria-label="Függőben" title="Függőben">Függő</span> },
+                          { value: 'revision', label: <span aria-label="Hiánypótlásra visszaküldve" title="Hiánypótlásra visszaküldve">Pótlás</span> },
                           { value: 'approved', label: <span aria-label="Jóváhagyva" title="Jóváhagyva">Elfogad</span> },
                           { value: 'rejected', label: <span aria-label="Elutasítva" title="Elutasítva">Elutas.</span> },
                         ]}
@@ -934,7 +938,7 @@ export function DataTable<TData, TValue>({
                       )}
                       {filterStatus !== "all" && (
                         <Badge variant="outline" className="gap-2">
-                          Státusz: {filterStatus === "pending" ? "Függőben" : filterStatus === "approved" ? "Jóváhagyva" : "Elutasítva"}
+                          Státusz: {filterStatus === "pending" ? "Függőben" : filterStatus === "approved" ? "Jóváhagyva" : filterStatus === "revision" ? "Hiánypótlás" : "Elutasítva"}
                           <button
                             onClick={() => setFilterStatus("all")}
                             className="ml-1 hover:bg-muted rounded-full p-0.5 transition-colors"
@@ -1011,8 +1015,8 @@ export function DataTable<TData, TValue>({
           {getFilteredData.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
               <AlertCircle className="h-8 w-8" />
-              <p className="font-medium">Nincs találat</p>
-              <p className="text-sm">Próbálj más keresési feltételeket</p>
+              <p className="font-medium">{data.length === 0 ? 'Még nincs beküldött igazolásod' : 'Nincs találat'}</p>
+              <p className="text-sm">{data.length === 0 ? 'Ha hiányoztál vagy késtél, az „Új igazolás” gombbal küldheted be az elsőt.' : 'Próbálj más keresési feltételeket'}</p>
             </div>
           ) : (
             getFilteredData.map((item) => {
@@ -1156,8 +1160,8 @@ export function DataTable<TData, TValue>({
                         <TableCell colSpan={columns.length} className="h-32 text-center">
                           <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                             <AlertCircle className="h-8 w-8" />
-                            <p className="font-medium">Nincs találat</p>
-                            <p className="text-sm">Próbálj más keresési feltételeket</p>
+                            <p className="font-medium">{data.length === 0 ? 'Még nincs beküldött igazolásod' : 'Nincs találat'}</p>
+                            <p className="text-sm">{data.length === 0 ? 'Ha hiányoztál vagy késtél, az „Új igazolás” gombbal küldheted be az elsőt.' : 'Próbálj más keresési feltételeket'}</p>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1189,7 +1193,7 @@ export function DataTable<TData, TValue>({
             </Button>
             <div className="flex items-center gap-1">
               <div className="text-sm font-medium px-3 py-1.5 rounded-md bg-muted">
-                {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+                {table.getState().pagination.pageIndex + 1} / {Math.max(1, table.getPageCount())}
               </div>
             </div>
             <Button
@@ -1535,6 +1539,10 @@ export function DataTable<TData, TValue>({
                                         bgColor = "period-approved";
                                         glowColor = "period-glow-green";
                                         tooltipText += "\nJóváhagyva";
+                                      } else if (selectedRow.allapot === 'Hiánypótlásra visszaküldve') {
+                                        bgColor = "period-revision";
+                                        glowColor = "period-glow-orange";
+                                        tooltipText += "\nHiánypótlásra vár";
                                       } else if (selectedRow.allapot === 'Elutasítva') {
                                         bgColor = "period-rejected";
                                         glowColor = "period-glow-red";

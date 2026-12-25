@@ -21,6 +21,7 @@ export interface Profile {
   osztalyom?: OsztalySimple;
   osztalyaim?: OsztalySimple[];
   is_studios?: boolean;
+  is_superuser?: boolean | null; // Only sent to superusers, by the profile list
   ftv_registered?: boolean; // Whether user is registered in FTV system
 }
 

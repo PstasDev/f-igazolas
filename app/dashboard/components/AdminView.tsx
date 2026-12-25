@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -10,19 +9,20 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiClient } from "@/lib/api"
 import { useRole } from "@/app/context/RoleContext"
 import type { TanevRendje, Override, TanitasiSzunet, Osztaly } from "@/lib/types"
-import { IconAlertCircle, IconPlus, IconEdit, IconTrash, IconSchool, IconKey, IconShield, IconChartBar, IconUsers, IconArchive } from "@tabler/icons-react"
-import { Clapperboard, FilePlus2, Megaphone } from "lucide-react"
+import { IconAlertCircle, IconArchive, IconCalendar, IconChartBar, IconEdit, IconListCheck, IconPlus, IconSchool, IconSpeakerphone, IconTrash, IconUsers } from "@tabler/icons-react"
+import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
+import { cn } from "@/lib/utils"
 import { format } from "date-fns"
-import { PasswordManagement } from "@/components/admin/PasswordManagement"
-import { PermissionsManagement } from "@/components/admin/PermissionsManagement"
-import { TeacherAssignment } from "@/components/admin/TeacherAssignment"
+import { AdminEmpty, AdminList, AdminSection } from "@/components/admin/admin-ui"
+import { ClassDirectory } from "@/components/admin/ClassDirectory"
+import { UserDirectory } from "@/components/admin/UserDirectory"
 import { LoginStatistics } from "@/components/admin/LoginStatistics"
 import { ClassActivityHeatmap } from "@/components/admin/ClassActivityHeatmap"
 import { ApprovalRatesAnalytics } from "@/components/admin/ApprovalRatesAnalytics"
@@ -44,44 +44,51 @@ const BREAK_TYPE_LABELS: Record<BreakType, string> = {
   egyeb: 'Egyéb',
 }
 
-const BREAK_TYPE_EMOJIS: Record<BreakType, string> = {
-  oszi: '🍂',
-  teli: '❄️',
-  tavaszi: '🌸',
-  nyari: '☀️',
-  erettsegi: '📝',
-  digitalis: '💻',
-  egyeb: '📅',
+const BREAK_TYPE_DOTS: Record<BreakType, string> = {
+  oszi: 'bg-orange-500',
+  teli: 'bg-sky-500',
+  tavaszi: 'bg-pink-500',
+  nyari: 'bg-yellow-500',
+  erettsegi: 'bg-violet-500',
+  digitalis: 'bg-cyan-500',
+  egyeb: 'bg-neutral-500',
 }
 
-const BREAK_TYPE_COLORS: Record<BreakType, string> = {
-  oszi: 'bg-orange-100 dark:bg-orange-900/30 border-orange-300',
-  teli: 'bg-blue-100 dark:bg-blue-900/30 border-blue-300',
-  tavaszi: 'bg-pink-100 dark:bg-pink-900/30 border-pink-300',
-  nyari: 'bg-yellow-100 dark:bg-yellow-900/30 border-yellow-300',
-  erettsegi: 'bg-purple-100 dark:bg-purple-900/30 border-purple-300',
-  digitalis: 'bg-cyan-100 dark:bg-cyan-900/30 border-cyan-300',
-  egyeb: 'bg-gray-100 dark:bg-gray-900/30 border-gray-300',
-}
+const SECTIONS = [
+  { group: 'Emberek', items: [
+    { id: 'users', label: 'Felhasználók', icon: IconUsers },
+    { id: 'classes', label: 'Osztályok', icon: IconSchool },
+  ] },
+  { group: 'Beállítások', items: [
+    { id: 'types', label: 'Igazolástípusok', icon: IconListCheck },
+    { id: 'calendar', label: 'Tanév rendje', icon: IconCalendar },
+    { id: 'notes', label: 'Közlemények', icon: IconSpeakerphone },
+  ] },
+  { group: 'Áttekintés', items: [
+    { id: 'stats', label: 'Statisztika', icon: IconChartBar },
+    { id: 'archive', label: 'Tanévzárás', icon: IconArchive },
+  ] },
+] as const
 
-interface AdminViewProps {
-  activeTab?: string
-}
+type SectionId = (typeof SECTIONS)[number]['items'][number]['id']
 
-export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
+const SECTION_STORAGE_KEY = 'admin-section'
+
+/** Today as yyyy-MM-dd in local time, comparable with the API's date strings */
+const today = () => format(new Date(), 'yyyy-MM-dd')
+const formatDay = (date: string) => format(new Date(`${date}T00:00:00`), 'yyyy. MM. dd.')
+
+export function AdminView() {
   const { user } = useRole()
+  const [matrixVersion, setMatrixVersion] = useState(0)
+  const [section, setSection] = useState<SectionId>(() => {
+    const saved = typeof window === 'undefined' ? null : window.sessionStorage.getItem(SECTION_STORAGE_KEY)
+    return SECTIONS.flatMap((group) => group.items.map((item) => item.id)).find((id) => id === saved) || 'users'
+  })
   const [schedule, setSchedule] = useState<TanevRendje | null>(null)
   const [classes, setClasses] = useState<Osztaly[]>([])
   const [loading, setLoading] = useState(true)
-  const [syncing, setSyncing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  
-  // Admin feature dialogs
-  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
-  const [permissionsDialogOpen, setPermissionsDialogOpen] = useState(false)
-  const [teacherDialogOpen, setTeacherDialogOpen] = useState(false)
-  const [selectedClassId, setSelectedClassId] = useState<number | null>(null)
-  const [selectedClassName, setSelectedClassName] = useState<string | null>(null)
   
   // Override dialog state
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false)
@@ -110,10 +117,15 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
   const [deleteBreakDialogOpen, setDeleteBreakDialogOpen] = useState(false)
   const [breakToDelete, setBreakToDelete] = useState<TanitasiSzunet | null>(null)
 
+  const openSection = (id: SectionId) => {
+    setSection(id)
+    window.sessionStorage.setItem(SECTION_STORAGE_KEY, id)
+  }
+
   // Load data
-  const loadData = async () => {
+  const loadData = async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       setError(null)
       
       const now = new Date()
@@ -128,10 +140,10 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
       ])
       
       setSchedule(scheduleData)
-      setClasses(classesData)
+      setClasses([...classesData].sort((a, b) => a.nev.localeCompare(b.nev, 'hu')))
     } catch (err) {
       console.error('Failed to load data:', err)
-      setError(err instanceof Error ? err.message : 'Failed to load data')
+      setError('Nem sikerült betölteni az adminisztrációs adatokat.')
     } finally {
       setLoading(false)
     }
@@ -142,22 +154,6 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
       loadData()
     }
   }, [user])
-
-  // FTV Sync handlers
-  const handleFullFTVSync = async () => {
-    if (!confirm('Teljes FTV szinkronizáció indítása? Ez eltarthat néhány percig.')) return
-    
-    try {
-      setSyncing(true)
-      await apiClient.manualFullFTVSync()
-      alert('FTV szinkronizáció sikeresen befejeződött!')
-    } catch (err) {
-      console.error('FTV sync failed:', err)
-      alert(err instanceof Error ? err.message : 'FTV szinkronizáció sikertelen')
-    } finally {
-      setSyncing(false)
-    }
-  }
 
   // Override CRUD
   const openOverrideDialog = (override?: Override) => {
@@ -182,6 +178,10 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
   }
 
   const saveOverride = async () => {
+    if (!overrideForm.date) {
+      toast.error('Add meg a kivétel dátumát.')
+      return
+    }
     try {
       if (editingOverride) {
         // When updating, explicitly include class_id to ensure backend receives it
@@ -196,10 +196,10 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
       }
       
       setOverrideDialogOpen(false)
-      await loadData()
+      await loadData(true)
     } catch (err) {
       console.error('Failed to save override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to save override')
+      reportProblem('Nem sikerült menteni a kivételt.', err)
     }
   }
 
@@ -215,10 +215,10 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
       await apiClient.deleteGlobalOverride(overrideToDelete.id)
       setDeleteOverrideDialogOpen(false)
       setOverrideToDelete(null)
-      await loadData()
+      await loadData(true)
     } catch (err) {
       console.error('Failed to delete override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to delete override')
+      reportProblem('Nem sikerült törölni a kivételt.', err)
     }
   }
 
@@ -247,6 +247,14 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
   }
 
   const saveBreak = async () => {
+    if (!breakForm.from_date || !breakForm.to_date) {
+      toast.error('Add meg a kezdő és a záró dátumot.')
+      return
+    }
+    if (breakForm.to_date < breakForm.from_date) {
+      toast.error('A záró dátum nem lehet korábbi a kezdőnél.')
+      return
+    }
     try {
       if (editingBreak) {
         await apiClient.updateTanitasiSzunet(editingBreak.id, breakForm)
@@ -255,10 +263,10 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
       }
       
       setBreakDialogOpen(false)
-      await loadData()
+      await loadData(true)
     } catch (err) {
       console.error('Failed to save break:', err)
-      alert(err instanceof Error ? err.message : 'Failed to save break')
+      reportProblem('Nem sikerült menteni a szünetet.', err)
     }
   }
 
@@ -274,10 +282,10 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
       await apiClient.deleteTanitasiSzunet(breakToDelete.id)
       setDeleteBreakDialogOpen(false)
       setBreakToDelete(null)
-      await loadData()
+      await loadData(true)
     } catch (err) {
       console.error('Failed to delete break:', err)
-      alert(err instanceof Error ? err.message : 'Failed to delete break')
+      reportProblem('Nem sikerült törölni a szünetet.', err)
     }
   }
 
@@ -307,356 +315,145 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
     )
   }
 
+  const breaks = [...(schedule?.tanitasi_szunetek || [])].sort((a, b) => a.from_date.localeCompare(b.from_date))
+  const overrides = [...(schedule?.overrides || [])].sort((a, b) => a.date.localeCompare(b.date))
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Adminisztráció</h2>
-        <p className="text-muted-foreground">
-          Iskola-szintű beállítások, felhasználó kezelés és szinkronizáció
-        </p>
-      </div>
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
+      <Select value={section} onValueChange={(value) => openSection(value as SectionId)}>
+        <SelectTrigger className="w-full lg:hidden" aria-label="Adminisztrációs terület">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {SECTIONS.map(({ group, items }) => (
+            <SelectGroup key={group}>
+              <SelectLabel>{group}</SelectLabel>
+              {items.map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
 
-      <Tabs defaultValue={activeTab} className="space-y-4">
-        <div className="overflow-x-auto">
-          <TabsList className="inline-flex w-full min-w-max gap-1">
-            {/* Core Settings */}
-            <TabsTrigger value="user-mgmt" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <IconKey className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Felhasználók</span>
-              <span className="sm:hidden">Felhaszn.</span>
-            </TabsTrigger>
-            <TabsTrigger value="classes" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <IconSchool className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Osztályok</span>
-              <span className="sm:hidden">Oszt.</span>
-            </TabsTrigger>
-            <TabsTrigger value="permissions" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <IconShield className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Jogok</span>
-              <span className="sm:hidden">Jogok</span>
-            </TabsTrigger>
-            <TabsTrigger value="igazolas-types" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <FilePlus2 className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Igazolástípusok</span>
-              <span className="sm:hidden">Típusok</span>
-            </TabsTrigger>
-            
-            {/* Schedule Management */}
-            <TabsTrigger value="breaks" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <span className="text-lg">🗓️</span>
-              <span className="hidden sm:inline">Szünetek</span>
-              <span className="sm:hidden">Szün.</span>
-            </TabsTrigger>
-            <TabsTrigger value="overrides" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <span className="text-lg">⚠️</span>
-              <span className="hidden sm:inline">Kivételek</span>
-              <span className="sm:hidden">Kivét.</span>
-            </TabsTrigger>
-
-            {/* Communications */}
-            <TabsTrigger value="changenotes" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <Megaphone className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Változás bejegyzések</span>
-              <span className="sm:hidden">Közlem.</span>
-            </TabsTrigger>
-            
-            {/* Analytics */}
-            <TabsTrigger value="analytics" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <IconChartBar className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Elemzések</span>
-              <span className="sm:hidden">Elem.</span>
-            </TabsTrigger>
-            
-            {/* Advanced Features */}
-            <TabsTrigger value="archive" className="gap-1 sm:gap-2 text-xs sm:text-sm whitespace-nowrap">
-              <IconArchive className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden sm:inline">Archiválás</span>
-              <span className="sm:hidden">Arch.</span>
-            </TabsTrigger>
-          </TabsList>
-        </div>
-
-        {/* User Management Tab */}
-        <TabsContent value="user-mgmt" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <IconKey className="h-5 w-5" />
-                  Jelszó kezelés
-                </CardTitle>
-                <CardDescription>
-                  Jelszavak generálása és visszaállítása felhasználóknak
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={() => setPasswordDialogOpen(true)} className="w-full">
-                  Jelszó kezelés megnyitása
-                </Button>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <IconShield className="h-5 w-5" />
-                  Jogosultságok
-                </CardTitle>
-                <CardDescription>
-                  Felhasználók előléptetése és lefokozása szuperfelhasználóvá
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button onClick={() => setPermissionsDialogOpen(true)} className="w-full">
-                  Jogosultságok kezelése
-                </Button>
-              </CardContent>
-            </Card>
+      <nav aria-label="Adminisztráció" className="hidden self-start lg:sticky lg:top-6 lg:block">
+        {SECTIONS.map(({ group, items }) => (
+          <div key={group} className="mb-5">
+            <p className="mb-1 px-2.5 text-xs text-muted-foreground">{group}</p>
+            {items.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => openSection(id)}
+                aria-current={section === id ? 'page' : undefined}
+                className={cn(
+                  'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  section === id ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                )}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                {label}
+              </button>
+            ))}
           </div>
-        </TabsContent>
+        ))}
+      </nav>
 
-        {/* Classes Tab */}
-        <TabsContent value="classes" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div className="flex-1">
-                  <CardTitle>Osztályok</CardTitle>
-                  <CardDescription>
-                    Az iskola osztályainak listája, tanárok hozzárendelése és FTV-szinkronizáció az F tagozat osztályaihoz
-                  </CardDescription>
-                </div>
-                <Button 
-                  onClick={handleFullFTVSync} 
-                  disabled={syncing}
-                  variant="default"
-                  className="gap-2 bg-neutral-900/5 hover:bg-neutral-900/10 dark:bg-neutral-50/5 dark:hover:bg-neutral-50/10 w-full sm:w-auto flex-shrink-0"
-                >
-                  {syncing ? (
-                    <>
-                      <Spinner className="h-4 w-4" />
-                      Szinkronizálás...
-                    </>
-                  ) : (
-                    <>
-                      <Clapperboard className="h-4 w-4 text-blue-500 dark:text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-                      <span className="font-bold text-blue-500 dark:text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]">
-                        FTV (F)
-                      </span>
-                      <span className="font-medium text-blue-500/70 dark:text-blue-400/70">
-                        Sync
-                      </span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {[...classes].sort((a, b) => a.nev.localeCompare(b.nev, 'hu')).map((osztaly) => (
-                  <div key={osztaly.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg gap-3">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <IconSchool className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{osztaly.nev}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {osztaly.tanulok.length} tanuló • {osztaly.osztalyfonokok.length} tanár
-                        </p>
-                      </div>
-                    </div>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => {
-                        setSelectedClassId(osztaly.id)
-                        setSelectedClassName(osztaly.nev)
-                        setTeacherDialogOpen(true)
-                      }}
-                      className="gap-2 w-full sm:w-auto flex-shrink-0"
-                    >
-                      <IconUsers className="h-4 w-4" />
-                      <span className="hidden sm:inline">Tanárok kezelése</span>
-                      <span className="sm:hidden">Tanárok</span>
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+      <div className="min-w-0">
+        {section === 'users' && <UserDirectory classes={classes} />}
 
-        {/* School Breaks Tab */}
-        <TabsContent value="breaks" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Tanítási szünetek</CardTitle>
-                  <CardDescription>
-                    Általános szünetek az összes osztályra vonatkozóan
-                  </CardDescription>
-                </div>
-                <Button onClick={() => openBreakDialog()}>
-                  <IconPlus className="mr-2 h-4 w-4" />
+        {section === 'classes' && (
+          <ClassDirectory
+            classes={classes}
+            onChanged={() => loadData(true)}
+          />
+        )}
+
+        {section === 'types' && (
+          <div className="space-y-12">
+            <PermissionMatrix key={matrixVersion} />
+            <IgazolasTypeImport onImported={() => setMatrixVersion((version) => version + 1)} />
+          </div>
+        )}
+
+        {section === 'calendar' && (
+          <div className="space-y-12">
+            <AdminSection
+              title="Tanítási szünetek"
+              description="Minden osztályra vonatkoznak. A szünetre eső igazolások nem jelennek meg a listákban."
+              actions={
+                <Button size="sm" onClick={() => openBreakDialog()}>
+                  <IconPlus className="size-4" />
                   Új szünet
                 </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {schedule?.tanitasi_szunetek.map((szunet) => (
-                  <div key={szunet.id} className={`flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg gap-3 ${BREAK_TYPE_COLORS[szunet.type]}`}>
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-2xl">{BREAK_TYPE_EMOJIS[szunet.type]}</span>
-                        <Badge variant="outline">{BREAK_TYPE_LABELS[szunet.type]}</Badge>
-                        <p className="font-medium break-words">{szunet.name || BREAK_TYPE_LABELS[szunet.type]}</p>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {format(new Date(szunet.from_date), 'yyyy. MM. dd.')} - {format(new Date(szunet.to_date), 'yyyy. MM. dd.')}
+              }
+            >
+              <AdminList>
+                {breaks.length === 0 && <AdminEmpty title="Még nincs szünet ebben a tanévben" hint="Vedd fel az őszi, téli és tavaszi szünetet, hogy a naptár pontos legyen." />}
+                {breaks.map((szunet) => (
+                  <div key={szunet.id} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[13rem_minmax(0,1fr)_auto]', szunet.to_date < today() && 'text-muted-foreground')}>
+                    <p className="text-sm tabular-nums sm:text-base">
+                      {formatDay(szunet.from_date)} – {formatDay(szunet.to_date).slice(szunet.from_date.slice(0, 4) === szunet.to_date.slice(0, 4) ? 6 : 0)}
+                    </p>
+                    <div className="col-start-1 min-w-0 sm:col-start-auto">
+                      <p className="flex items-center gap-2 font-medium">
+                        <span className={cn('size-2 shrink-0 rounded-full', BREAK_TYPE_DOTS[szunet.type])} aria-hidden="true" />
+                        <span className="break-words">{szunet.name || BREAK_TYPE_LABELS[szunet.type]}</span>
+                        {szunet.from_date <= today() && today() <= szunet.to_date && <Badge variant="secondary">Most tart</Badge>}
                       </p>
-                      {szunet.description && (
-                        <p className="text-sm text-muted-foreground break-words">{szunet.description}</p>
-                      )}
+                      {szunet.description && <p className="break-words text-sm text-muted-foreground">{szunet.description}</p>}
                     </div>
-                    <div className="flex gap-1 flex-shrink-0">
-                      <Button size="sm" variant="ghost" onClick={() => openBreakDialog(szunet)}>
-                        <IconEdit className="h-4 w-4" />
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => confirmDeleteBreak(szunet)}>
-                        <IconTrash className="h-4 w-4" />
-                      </Button>
+                    <div className="col-start-2 row-span-2 row-start-1 flex sm:col-start-auto sm:row-span-1 sm:row-start-auto">
+                      <Button size="icon" variant="ghost" onClick={() => openBreakDialog(szunet)} aria-label="Szünet szerkesztése"><IconEdit className="size-4" /></Button>
+                      <Button size="icon" variant="ghost" onClick={() => confirmDeleteBreak(szunet)} aria-label="Szünet törlése"><IconTrash className="size-4" /></Button>
                     </div>
                   </div>
                 ))}
-                {schedule?.tanitasi_szunetek.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    Még nincsenek tanítási szünetek definiálva.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+              </AdminList>
+            </AdminSection>
 
-        {/* Overrides Tab */}
-        <TabsContent value="overrides" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Kivételek</CardTitle>
-                  <CardDescription>
-                    Egyedi kivételek a tanítási rend alól
-                  </CardDescription>
-                </div>
-                <Button onClick={() => openOverrideDialog()}>
-                  <IconPlus className="mr-2 h-4 w-4" />
+            <AdminSection
+              title="Kivételek"
+              description="Egy-egy nap, amely eltér a szokásos rendtől: például szombati munkanap vagy osztálykirándulás."
+              actions={
+                <Button size="sm" onClick={() => openOverrideDialog()}>
+                  <IconPlus className="size-4" />
                   Új kivétel
                 </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {schedule?.overrides.map((override) => (
-                  <div key={override.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg gap-3">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className={override.is_required ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'}>
-                          {override.is_required ? 'Kötelező' : 'Nem kötelező'}
-                        </Badge>
-                        <p className="font-medium">{format(new Date(override.date), 'yyyy. MM. dd.')}</p>
-                        {override.class_name ? (
-                          <Badge variant="secondary">{override.class_name}</Badge>
-                        ) : (
-                          <Badge variant="secondary">Minden osztály</Badge>
-                        )}
-                      </div>
-                      <p className="text-sm text-muted-foreground break-words">{override.reason}</p>
+              }
+            >
+              <AdminList>
+                {overrides.length === 0 && <AdminEmpty title="Nincs kivétel ebben a tanévben" />}
+                {overrides.map((override) => (
+                  <div key={override.id} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[13rem_minmax(0,1fr)_auto]', override.date < today() && 'text-muted-foreground')}>
+                    <p className="text-sm tabular-nums sm:text-base">{formatDay(override.date)}</p>
+                    <div className="col-start-1 min-w-0 sm:col-start-auto">
+                      <p className="font-medium">
+                        {override.is_required ? 'Kötelező a jelenlét' : 'Nem kötelező a jelenlét'} · {override.class_name || 'minden osztály'}
+                      </p>
+                      {override.reason && <p className="break-words text-sm text-muted-foreground">{override.reason}</p>}
                     </div>
-                    <div className="flex gap-1 flex-shrink-0">
-                      <Button size="sm" variant="ghost" onClick={() => openOverrideDialog(override)}>
-                        <IconEdit className="h-4 w-4" />
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => confirmDeleteOverride(override)}>
-                        <IconTrash className="h-4 w-4" />
-                      </Button>
+                    <div className="col-start-2 row-span-2 row-start-1 flex sm:col-start-auto sm:row-span-1 sm:row-start-auto">
+                      <Button size="icon" variant="ghost" onClick={() => openOverrideDialog(override)} aria-label="Kivétel szerkesztése"><IconEdit className="size-4" /></Button>
+                      <Button size="icon" variant="ghost" onClick={() => confirmDeleteOverride(override)} aria-label="Kivétel törlése"><IconTrash className="size-4" /></Button>
                     </div>
                   </div>
                 ))}
-                {schedule?.overrides.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-8">
-                    Még nincsenek kivételek definiálva.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+              </AdminList>
+            </AdminSection>
+          </div>
+        )}
 
-        {/* Permission Matrix Tab */}
-        <TabsContent value="permissions" className="space-y-4">
-          <PermissionMatrix />
-        </TabsContent>
+        {section === 'notes' && <ChangeNoteManagement />}
 
-        <TabsContent value="igazolas-types" className="space-y-4">
-          <IgazolasTypeImport />
-        </TabsContent>
+        {section === 'stats' && (
+          <div className="space-y-12">
+            <LoginStatistics />
+            <ApprovalRatesAnalytics />
+            <ClassActivityHeatmap />
+          </div>
+        )}
 
-        {/* Analytics Tab - Consolidated */}
-        <TabsContent value="analytics" className="space-y-4">
-          <Tabs defaultValue="login" className="space-y-4">
-            <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3 gap-1">
-              <TabsTrigger value="login" className="text-xs sm:text-sm">
-                <IconUsers className="h-3 w-3 sm:h-4 sm:w-4 mr-1" />
-                Bejelentkezések
-              </TabsTrigger>
-              <TabsTrigger value="heatmap" className="text-xs sm:text-sm">
-                <span className="mr-1">📊</span>
-                Aktivitás
-              </TabsTrigger>
-              <TabsTrigger value="approval-rates" className="text-xs sm:text-sm">
-                <span className="mr-1">✅</span>
-                Elfogadási Ráta
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="login">
-              <LoginStatistics />
-            </TabsContent>
-
-            <TabsContent value="heatmap">
-              <ClassActivityHeatmap />
-            </TabsContent>
-
-            <TabsContent value="approval-rates">
-              <ApprovalRatesAnalytics />
-            </TabsContent>
-          </Tabs>
-        </TabsContent>
-
-        {/* Academic Year Archival Tab */}
-        <TabsContent value="archive" className="space-y-4">
-          <AcademicYearArchival />
-        </TabsContent>
-
-        {/* Change Notes Tab */}
-        <TabsContent value="changenotes" className="space-y-4">
-          <ChangeNoteManagement />
-        </TabsContent>
-      </Tabs>
-
-      {/* Admin Feature Dialogs */}
-      <PasswordManagement isOpen={passwordDialogOpen} onOpenChange={setPasswordDialogOpen} />
-      <PermissionsManagement isOpen={permissionsDialogOpen} onOpenChange={setPermissionsDialogOpen} />
-      {selectedClassId && (
-        <TeacherAssignment
-          classId={selectedClassId}
-          className={selectedClassName || undefined}
-          isOpen={teacherDialogOpen}
-          onOpenChange={setTeacherDialogOpen}
-        />
-      )}
+        {section === 'archive' && <AcademicYearArchival />}
+      </div>
 
       {/* Override Dialog */}
       <Dialog open={overrideDialogOpen} onOpenChange={setOverrideDialogOpen}>
@@ -772,7 +569,7 @@ export function AdminView({ activeTab = 'user-mgmt' }: AdminViewProps = {}) {
                 id="break-name"
                 value={breakForm.name}
                 onChange={(e) => setBreakForm({ ...breakForm, name: e.target.value })}
-                placeholder="pl. Téli szünet 2024/2025"
+                placeholder="pl. Téli szünet"
               />
             </div>
 

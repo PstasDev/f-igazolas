@@ -1,5 +1,6 @@
 "use client"
 
+import { reportProblem } from "@/lib/problem"
 import { useState, useEffect, useMemo } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -339,7 +340,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
       await loadData()
     } catch (err) {
       console.error('Failed to save override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to save override')
+      reportProblem('Nem sikerült menteni a kivételt', err)
     }
   }
 
@@ -432,7 +433,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
       await loadData()
     } catch (err) {
       console.error('Failed to delete override:', err)
-      alert(err instanceof Error ? err.message : 'Failed to delete override')
+      reportProblem('Nem sikerült törölni a kivételt', err)
     }
   }
 
@@ -523,7 +524,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
                   <span className="w-2 h-2 rounded-full bg-red-500 dark:bg-red-400 ml-1" />
                   <span className="text-red-600 dark:text-red-400">Elutasítva</span>
                   <span className="w-2 h-2 rounded-full bg-blue-500 dark:bg-blue-400 ml-1" />
-                  <span className="text-blue-600 dark:text-blue-400">Függőben</span>
+                  <span className="text-blue-600 dark:text-blue-400">Függőben / hiánypótlás</span>
                 </div>
               </div>
             </CardDescription>
@@ -622,7 +623,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
                                 {stats.pending > 0 && (
                                   <span
                                     className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-blue-500 dark:bg-blue-400"
-                                    title={`Függőben: ${stats.pending}`}
+                                    title={`Függőben / hiánypótlás: ${stats.pending}`}
                                   />
                                 )}
                               </div>
@@ -712,7 +713,7 @@ export function CalendarView({ classId, isFClass = false }: { classId?: number; 
                     <span className="font-medium text-red-600">{stats.denied}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Függőben:</span>
+                    <span className="text-muted-foreground">Függőben / hiánypótlás:</span>
                     <span className="font-medium text-blue-600">{stats.pending}</span>
                   </div>
                 </div>

@@ -6,6 +6,7 @@ import { createColumns } from '../columns';
 import { apiClient } from '@/lib/api';
 import { Igazolas, TanevRendje } from '@/lib/types';
 import { toast } from 'sonner';
+import { reportProblem } from '@/lib/problem';
 import { FTVLoadingState } from '@/components/ui/ftv-loading-state';
 import { FTVSyncStatus } from '@/components/ui/ftv-sync-status';
 import { Spinner } from '@/components/ui/spinner';
@@ -118,9 +119,11 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
   });
 
   // Filter based on status and attendance requirements
-  const igazolasok = useMemo(() => {
+  const { igazolasok, hiddenCount } = useMemo(() => {
     // Teachers must never see withdrawn (undoed) records, in any list or table.
     let filtered = allIgazolasok.filter(i => !i.undoed);
+    const visibleCount = filtered.length;
+    let hiddenCount = 0;
     
     // Filter out igazolások that fall entirely on non-attendance days
     if (schedule) {
@@ -139,6 +142,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
         
         return false; // All days are non-attendance days, filter it out
       });
+      hiddenCount = visibleCount - filtered.length;
     }
 
     // Also filter out igazolások that don't overlap with any school period (0–8)
@@ -160,7 +164,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       filtered = filtered.filter(i => i.allapot === 'Elutasítva');
     }
     
-    return filtered;
+    return { igazolasok: filtered, hiddenCount };
   }, [allIgazolasok, filter, schedule]);
 
   // Local state for optimistic updates
@@ -211,11 +215,10 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
 
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Elfogadva' });
       if (previousStatus === 'Függőben') setUndoAction({ id, status: 'Elfogadva' });
-      toast.success('Igazolás jóváhagyva');
       return true;
     } catch (error) {
       console.error('Failed to approve igazolás:', error);
-      toast.error('Hiba történt az igazolás jóváhagyásakor');
+      reportProblem('Hiba történt az igazolás jóváhagyásakor', error);
       
       // Revert optimistic update on error
       setLocalIgazolasok(igazolasok);
@@ -260,11 +263,10 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
 
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Elutasítva' });
       if (previousStatus === 'Függőben') setUndoAction({ id, status: 'Elutasítva' });
-      toast.success('Igazolás elutasítva');
       return true;
     } catch (error) {
       console.error('Failed to reject igazolás:', error);
-      toast.error('Hiba történt az igazolás elutasításakor');
+      reportProblem('Hiba történt az igazolás elutasításakor', error);
       
       // Revert optimistic update on error
       setLocalIgazolasok(igazolasok);
@@ -329,7 +331,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       setHianyPotlasId(null);
     } catch (error) {
       console.error('Failed to request hiánypótlás:', error);
-      toast.error('Hiba történt a hiánypótlás küldésekor');
+      reportProblem('Hiba történt a hiánypótlás küldésekor', error);
       setLocalIgazolasok(igazolasok);
     } finally {
       setHianyPotlasSubmitting(false);
@@ -349,11 +351,10 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
 
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Függőben' });
       setUndoAction((current) => current?.id === id ? null : current);
-      toast.success('Igazolás státusza visszaállítva függőben állapotra');
       return true;
     } catch (error) {
       console.error('Failed to set pending:', error);
-      toast.error('Hiba történt a státusz módosításakor');
+      reportProblem('Hiba történt a státusz módosításakor', error);
       
       // Revert optimistic update on error
       setLocalIgazolasok(igazolasok);
@@ -372,7 +373,6 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
 
     try {
       await apiClient.quickActionIgazolas(parseInt(id), { action: 'Függőben' });
-      toast.success('Igazolás visszaállítva függőben állapotra');
       return true;
     } catch (error) {
       console.error('Failed to undo review action:', error);
@@ -380,7 +380,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       setLocalIgazolasok((current) => current.map((igazolas) =>
         igazolas.id.toString() === id ? { ...igazolas, allapot: status } : igazolas
       ));
-      toast.error('Nem sikerült visszavonni a műveletet');
+      reportProblem('Nem sikerült visszavonni a műveletet', error);
       return false;
     }
   };
@@ -421,8 +421,6 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
       default: return 'Az összes beküldött igazolás';
     }
   };
-
-  const showScheduleNotice = !!schedule;
 
   // Map data to table format
   const tableData = localIgazolasok.map(mapIgazolasToTableData);
@@ -568,7 +566,7 @@ export function TeacherTableView({ filter, classId, isFClass = false }: TeacherT
           />
         )}
       </div>
-      {showScheduleNotice && <HiddenScheduleDaysNotice />}
+      <HiddenScheduleDaysNotice count={hiddenCount} />
     </div>
     {filter === 'all' && (
       <OnboardingTour

@@ -103,6 +103,7 @@ import { GoogleDriveIcon } from "./columns"
 import { apiClient } from "@/lib/api"
 import { PeriodSquaresMini } from "@/components/PeriodSquaresMini"
 import { toast } from "sonner"
+import { reportProblem } from "@/lib/problem"
 import { getPeriodSchedule } from "@/lib/periods"
 import * as XLSX from 'xlsx'
 import { useFrontendConfig } from "@/app/context/FrontendConfigContext"
@@ -420,6 +421,7 @@ export function DataTable<TData, TValue>({
         if (filterStatus === "pending") return item.allapot === 'Függőben'
         if (filterStatus === "approved") return item.allapot === 'Elfogadva'
         if (filterStatus === "rejected") return item.allapot === 'Elutasítva'
+        if (filterStatus === "revision") return item.allapot === 'Hiánypótlásra visszaküldve'
         return true
       })
     }
@@ -540,13 +542,12 @@ export function DataTable<TData, TValue>({
       
       await apiClient.quickActionIgazolas(parseInt(selectedRow.id), { action: 'Elfogadva' })
       
-      toast.success('Igazolás jóváhagyva')
       setIsSheetOpen(false)
       
       // No need to refetch - optimistic update already applied
     } catch (error) {
       console.error('Failed to approve igazolás:', error)
-      toast.error('Hiba történt az igazolás jóváhagyásakor')
+      reportProblem('Hiba történt az igazolás jóváhagyásakor', error)
       
       // Revert optimistic update on error
       setIsSheetOpen(false)
@@ -584,13 +585,12 @@ export function DataTable<TData, TValue>({
       
       await apiClient.quickActionIgazolas(parseInt(selectedRow.id), { action: 'Elutasítva' })
       
-      toast.success('Igazolás elutasítva')
       setIsSheetOpen(false)
       
       // No need to refetch - optimistic update already applied
     } catch (error) {
       console.error('Failed to reject igazolás:', error)
-      toast.error('Hiba történt az igazolás elutasításakor')
+      reportProblem('Hiba történt az igazolás elutasításakor', error)
       
       // Revert optimistic update on error
       setIsSheetOpen(false)
@@ -625,7 +625,7 @@ export function DataTable<TData, TValue>({
       setIsSheetOpen(false)
     } catch (error) {
       console.error('Failed to request hiánypótlás:', error)
-      toast.error('Hiba történt a hiánypótlás küldésekor')
+      reportProblem('Hiba történt a hiánypótlás küldésekor', error)
       setIsSheetOpen(false)
       onDataChange?.()
     } finally {
@@ -644,13 +644,12 @@ export function DataTable<TData, TValue>({
       onOptimisticUpdate?.(selectedRow.id, 'Függőben');
       
       await apiClient.quickActionIgazolas(parseInt(selectedRow.id), { action: 'Függőben' })
-      toast.success('Igazolás státusza visszaállítva függőben állapotra')
       setIsSheetOpen(false)
       
       // No need to refetch - optimistic update already applied
     } catch (error) {
       console.error('Failed to reset to pending:', error)
-      toast.error('Hiba történt a státusz módosításakor')
+      reportProblem('Hiba történt a státusz módosításakor', error)
       
       // Revert optimistic update on error
       setIsSheetOpen(false)
@@ -680,7 +679,7 @@ export function DataTable<TData, TValue>({
       // No need to refetch - optimistic updates already applied
     } catch (error) {
       console.error('Failed to bulk approve:', error)
-      toast.error('Hiba történt a tömeges jóváhagyás során')
+      reportProblem('Hiba történt a tömeges jóváhagyás során', error)
       
       // Revert on error by refetching
       setRowSelection({})
@@ -710,7 +709,7 @@ export function DataTable<TData, TValue>({
       // No need to refetch - optimistic updates already applied
     } catch (error) {
       console.error('Failed to bulk reject:', error)
-      toast.error('Hiba történt a tömeges elutasítás során')
+      reportProblem('Hiba történt a tömeges elutasítás során', error)
       
       // Revert on error by refetching
       setRowSelection({})
@@ -740,7 +739,7 @@ export function DataTable<TData, TValue>({
       // No need to refetch - optimistic updates already applied
     } catch (error) {
       console.error('Failed to bulk set pending:', error)
-      toast.error('Hiba történt a tömeges státusz módosítás során')
+      reportProblem('Hiba történt a tömeges státusz módosítás során', error)
       
       // Revert on error by refetching
       setRowSelection({})
@@ -805,7 +804,6 @@ export function DataTable<TData, TValue>({
       document.body.removeChild(link);
     }
     
-    toast.success(`Igazolások exportálva ${format.toUpperCase()} formátumban!`);
   };
 
   const selectedRowsCount = table.getFilteredSelectedRowModel().rows.length
@@ -871,6 +869,10 @@ export function DataTable<TData, TValue>({
                 bgColor = "period-approved"
                 glowColor = "period-glow-green"
                 tooltipText = `Jóváhagyva\n${getPeriodSchedule(h)}`
+              } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                bgColor = "period-revision"
+                glowColor = "period-glow-orange"
+                tooltipText = `Hiánypótlásra vár\n${getPeriodSchedule(h)}`
               } else {
                 bgColor = "period-rejected"
                 glowColor = "period-glow-red"
@@ -1049,7 +1051,7 @@ export function DataTable<TData, TValue>({
                         console.log('Smart filter deactivated and saved')
                       } catch (error) {
                         console.error('Failed to update smartFilter config:', error)
-                        toast.error('Nem sikerült menteni a beállítást')
+                        reportProblem('Nem sikerült menteni a beállítást', error)
                       }
                     } else {
                       // Activate - set filters for past (up to today) and persist to backend
@@ -1072,7 +1074,7 @@ export function DataTable<TData, TValue>({
                         console.log('Smart filter activated and saved')
                       } catch (error) {
                         console.error('Failed to update smartFilter config:', error)
-                        toast.error('Nem sikerült menteni a beállítást')
+                        reportProblem('Nem sikerült menteni a beállítást', error)
                       }
                     }
                   }}
@@ -1108,6 +1110,7 @@ export function DataTable<TData, TValue>({
                   items={[
                     { value: 'all', label: <span aria-label="Minden státusz" title="Minden státusz">Mind</span> },
                     { value: 'pending', label: <span aria-label="Függőben" title="Függőben">Függő</span> },
+                    { value: 'revision', label: <span aria-label="Hiánypótlásra visszaküldve" title="Hiánypótlásra visszaküldve">Pótlás</span> },
                     { value: 'approved', label: <span aria-label="Jóváhagyva" title="Jóváhagyva">Elfogad</span> },
                     { value: 'rejected', label: <span aria-label="Elutasítva" title="Elutasítva">Elutas.</span> },
                   ]}
@@ -1193,7 +1196,7 @@ export function DataTable<TData, TValue>({
                 )}
                 {filterStatus !== "all" && (
                   <Badge variant="outline" className="gap-2">
-                    Státusz: {filterStatus === "pending" ? "Függőben" : filterStatus === "approved" ? "Jóváhagyva" : "Elutasítva"}
+                    Státusz: {filterStatus === "pending" ? "Függőben" : filterStatus === "approved" ? "Jóváhagyva" : filterStatus === "revision" ? "Hiánypótlás" : "Elutasítva"}
                     <button 
                       onClick={() => setFilterStatus("all")} 
                       className="ml-1 hover:bg-muted rounded-full p-0.5 transition-colors"
@@ -1332,8 +1335,8 @@ export function DataTable<TData, TValue>({
           {getFilteredData.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
               <AlertCircle className="h-8 w-8" />
-              <p className="font-medium">Nincs találat</p>
-              <p className="text-sm">Próbálj más keresési feltételeket</p>
+              <p className="font-medium">{data.length === 0 ? 'Még nem érkezett igazolás' : 'Nincs találat'}</p>
+              <p className="text-sm">{data.length === 0 ? 'Itt jelennek meg az osztályod diákjai által beküldött igazolások.' : 'Próbálj más keresési feltételeket'}</p>
             </div>
           ) : (
             getFilteredData.map((item) => {
@@ -1456,7 +1459,7 @@ export function DataTable<TData, TValue>({
                       <TableRow key={headerGroup.id}>
                         {headerGroup.headers.map((header) => {
                           return (
-                            <TableHead key={header.id} className="font-bold text-xs uppercase tracking-wide whitespace-nowrap align-middle">
+                            <TableHead key={header.id} className={`font-bold text-xs uppercase tracking-wide whitespace-nowrap align-middle ${header.column.id === 'actions' ? 'sticky right-0 z-10 border-l bg-muted' : ''}`}>
                               {header.isPlaceholder
                                 ? null
                                 : flexRender(
@@ -1483,7 +1486,7 @@ export function DataTable<TData, TValue>({
                           {row.getVisibleCells().map((cell) => (
                             <TableCell 
                               key={cell.id} 
-                              className={`py-4 align-middle ${cell.column.id !== 'actions' ? 'cursor-pointer hover:bg-muted/30' : ''}`}
+                              className={`py-4 align-middle ${cell.column.id !== 'actions' ? 'cursor-pointer hover:bg-muted/30' : 'sticky right-0 z-10 border-l bg-card'}`}
                               onClick={cell.column.id !== 'actions' ? () => handleRowClick(row.original) : undefined}
                             >
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -1497,8 +1500,8 @@ export function DataTable<TData, TValue>({
                         <TableCell colSpan={columns.length} className="h-32 text-center">
                           <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                             <AlertCircle className="h-8 w-8" />
-                            <p className="font-medium">Nincs találat</p>
-                            <p className="text-sm">Próbálj más keresési feltételeket</p>
+                            <p className="font-medium">{data.length === 0 ? 'Még nem érkezett igazolás' : 'Nincs találat'}</p>
+                            <p className="text-sm">{data.length === 0 ? 'Itt jelennek meg az osztályod diákjai által beküldött igazolások.' : 'Próbálj más keresési feltételeket'}</p>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -1553,7 +1556,7 @@ export function DataTable<TData, TValue>({
             </Button>
             <div className="flex items-center gap-1">
               <div className="text-sm font-medium px-3 py-1.5 rounded-md bg-muted">
-                {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+                {table.getState().pagination.pageIndex + 1} / {Math.max(1, table.getPageCount())}
               </div>
             </div>
             <Button
@@ -1702,6 +1705,10 @@ export function DataTable<TData, TValue>({
                                         bgColor = "period-approved";
                                         glowColor = "period-glow-green";
                                         tooltipText += "\nJóváhagyva";
+                                      } else if (selectedRow.allapot === 'Hiánypótlásra visszaküldve') {
+                                        bgColor = "period-revision";
+                                        glowColor = "period-glow-orange";
+                                        tooltipText += "\nHiánypótlásra vár";
                                       } else if (selectedRow.allapot === 'Elutasítva') {
                                         bgColor = "period-rejected";
                                         glowColor = "period-glow-red";

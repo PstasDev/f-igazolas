@@ -10,7 +10,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Input } from '@/components/ui/input';
 import { apiClient } from '@/lib/api';
 import { IconUsers, IconAlertCircle, IconSearch, IconCheck } from '@tabler/icons-react';
-import { toast } from 'sonner';
+import { reportProblem } from '@/lib/problem';
 
 interface Classmate {
   id: number;
@@ -65,7 +65,7 @@ export function GroupIgazolasSelector({
       setClassmates(response.eligible_students);
     } catch (error) {
       console.error('Failed to load classmates:', error);
-      toast.error('Nem sikerült betölteni az osztálytársakat');
+      reportProblem('Nem sikerült betölteni az osztálytársakat', error);
     } finally {
       setLoading(false);
     }

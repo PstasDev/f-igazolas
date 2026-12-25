@@ -16,6 +16,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from 'sonner';
+import { reportProblem } from '@/lib/problem';
 import {
   Upload,
   FileSpreadsheet,
@@ -116,7 +117,6 @@ export function MulasztasokView() {
         const ids = JSON.parse(savedSelection) as number[];
         setSelectedMulasztasok(new Set(ids));
         if (ids.length > 0) {
-          toast.info(`${ids.length} mulasztás visszatöltve`);
         }
       } catch (e) {
         console.error('Failed to parse saved selection:', e);
@@ -142,7 +142,6 @@ export function MulasztasokView() {
         const uncovered = analysis.mulasztasok.filter(m => !m.igazolt && !m.is_covered);
         const allUncoveredIds = new Set(uncovered.map(m => m.id));
         setSelectedMulasztasok(allUncoveredIds);
-        toast.info(`${uncovered.length} mulasztás kiválasztva`);
       }
     };
 
@@ -213,7 +212,7 @@ export function MulasztasokView() {
       setAnalysis(null);
     } catch (error) {
       console.error('Delete failed:', error);
-      toast.error('Nem sikerült törölni a mulasztásokat');
+      reportProblem('Nem sikerült törölni a mulasztásokat', error);
     }
   };
 
@@ -311,7 +310,7 @@ export function MulasztasokView() {
       setDrawerIgazolasok(relevantIgazolasok);
     } catch (error) {
       console.error('Failed to fetch igazolások:', error);
-      toast.error('Nem sikerült betölteni az igazolásokat');
+      reportProblem('Nem sikerült betölteni az igazolásokat', error);
       setDrawerIgazolasok([]);
     } finally {
       setDrawerLoading(false);
@@ -453,8 +452,6 @@ export function MulasztasokView() {
       is_multi_day: isMultiDay, // Flag to indicate multi-day absence
     }));
 
-    const daysText = isMultiDay ? ` (${sortedSelected.length} óra, több napos)` : ` (${sortedSelected.length} óra)`;
-    toast.success(`${sortedSelected.length} mulasztás adatai átadva az űrlapnak${daysText}`, { duration: 3000 });
 
     // Navigate to new igazolás form
     window.location.hash = 'new';
@@ -1611,6 +1608,10 @@ export function MulasztasokView() {
                                                 bgColor = "period-approved";
                                                 glowColor = "period-glow-green";
                                                 tooltipText += "\nJóváhagyva";
+                                              } else if (row.allapot === 'Hiánypótlásra visszaküldve') {
+                                                bgColor = "period-revision";
+                                                glowColor = "period-glow-orange";
+                                                tooltipText += "\nHiánypótlásra vár";
                                               } else if (row.allapot === 'Elutasítva') {
                                                 bgColor = "period-rejected";
                                                 glowColor = "period-glow-red";
@@ -1894,6 +1895,8 @@ export function MulasztasokView() {
                                   return <Badge variant="approved">Elfogadva</Badge>;
                                 } else if (allapot === 'Elutasítva') {
                                   return <Badge variant="rejected">Elutasítva</Badge>;
+                                } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                                  return <Badge variant="revision">Hiánypótlásra visszaküldve</Badge>;
                                 }
                                 return <Badge variant="secondary">Ismeretlen</Badge>;
                               };
@@ -2267,6 +2270,9 @@ function getHoursDisplay(row: IgazolasTableRow) {
   } else if (row.allapot === 'Elfogadva') {
     bgColor = "period-approved";
     glowColor = "period-glow-green";
+  } else if (row.allapot === 'Hiánypótlásra visszaküldve') {
+    bgColor = "period-revision";
+    glowColor = "period-glow-orange";
   } else if (row.allapot === 'Elutasítva') {
     bgColor = "period-rejected";
     glowColor = "period-glow-red";

@@ -271,6 +271,10 @@ export const createColumns = (actionHandlers?: ActionHandlers): ColumnDef<Igazol
                         bgColor = "period-approved";
                         glowColor = "period-glow-green";
                         tooltipText += "\nJóváhagyva";
+                      } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                        bgColor = "period-revision";
+                        glowColor = "period-glow-orange";
+                        tooltipText += "\nHiánypótlásra vár";
                       } else if (allapot === 'Elutasítva') {
                         bgColor = "period-rejected";
                         glowColor = "period-glow-red";
@@ -355,6 +359,10 @@ export const createColumns = (actionHandlers?: ActionHandlers): ColumnDef<Igazol
                   bgColor = "period-approved"
                   glowColor = "period-glow-green"
                   tooltipText = `Jóváhagyva\n${getPeriodSchedule(h)}`
+                } else if (allapot === 'Hiánypótlásra visszaküldve') {
+                  bgColor = "period-revision"
+                  glowColor = "period-glow-orange"
+                  tooltipText = `Hiánypótlásra vár\n${getPeriodSchedule(h)}`
                 } else if (allapot === 'Elutasítva') {
                   bgColor = "period-rejected"
                   glowColor = "period-glow-red"

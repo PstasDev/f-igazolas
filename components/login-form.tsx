@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/field"
 import { useRouter } from "next/navigation"
 import { useRole } from "@/app/context/RoleContext"
-import { toast } from "sonner"
+import { ProblemNotice } from "@/components/problem-notice"
+import { describeProblem, type Problem } from "@/lib/problem"
 import { useEffect, useState } from "react"
 import { Fingerprint, Landmark, LogIn } from "lucide-react"
 import { config } from "@/lib/config"
@@ -25,11 +26,15 @@ import {
 
 interface LoginFormProps extends React.ComponentProps<"form"> {
   onModeChange?: (isSpecialMode: boolean) => void;
+  problem: Problem | null;
+  onProblemChange: (problem: Problem | null) => void;
 }
 
 export function LoginForm({
   className,
   onModeChange,
+  problem,
+  onProblemChange,
   ...props
 }: LoginFormProps) {
   const { login, loginWithPasskey, isLoading } = useRole();
@@ -41,6 +46,7 @@ export function LoginForm({
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [ssoRedirecting, setSsoRedirecting] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -58,18 +64,20 @@ export function LoginForm({
     e.preventDefault();
 
     if (!username || !password) {
-      toast.error('Kérlek add meg a felhasználónevet és a jelszót!');
+      setLoginError('Add meg a felhasználónevedet és a jelszavadat.');
       return;
     }
 
+    setLoginError(null);
+    onProblemChange(null);
     try {
-      await login(username, password);
-      toast.success('Sikeres bejelentkezés!');
+      await login(username.trim(), password);
       // Don't manually redirect - let the login page's useEffect handle it
       // This prevents a flash of the login page before redirect
     } catch (error) {
-      const errorMessage = (error as Error)?.message || 'Bejelentkezési hiba';
-      toast.error(errorMessage);
+      const status = (error as { status?: number })?.status;
+      if (status === 401) setLoginError('Hibás felhasználónév vagy jelszó.');
+      else onProblemChange(describeProblem('Nem sikerült a bejelentkezés', error));
       console.error('Login error:', error);
     }
   };
@@ -77,14 +85,15 @@ export function LoginForm({
   const handlePasskeyLogin = async () => {
     if (passkeyLoading || isLoading) return;
     setPasskeyLoading(true);
+    setLoginError(null);
+    onProblemChange(null);
     try {
       await loginWithPasskey(username || undefined);
-      toast.success('Sikeres bejelentkezés!');
       const params = new URLSearchParams(window.location.search);
       const editId = params.get('editIgazolas');
       router.replace(editId ? `/dashboard?editIgazolas=${editId}` : '/dashboard');
     } catch (error) {
-      toast.error(describePasskeyError(error));
+      setLoginError(describePasskeyError(error));
     } finally {
       setPasskeyLoading(false);
     }
@@ -145,6 +154,8 @@ export function LoginForm({
           </p>
         </div>
 
+        {problem && <ProblemNotice problem={problem} onClose={() => onProblemChange(null)} />}
+
         <Field>
           <Button
             type="button"
@@ -164,7 +175,7 @@ export function LoginForm({
         </FieldSeparator>
 
         <Field>
-          <Label htmlFor="username">Felhasználónév vagy E-mail cím</Label>
+          <Label htmlFor="username">Felhasználónév vagy e-mail-cím</Label>
           <Input
             id="username"
             type="text"
@@ -190,6 +201,12 @@ export function LoginForm({
             autoComplete="current-password"
           />
         </Field>
+
+        {loginError && (
+          <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-900 dark:bg-red-950/60 dark:text-red-100">
+            {loginError}
+          </p>
+        )}
 
         <Button
           type="submit"
